@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from eapp.index import app
+from eapp.models import TaiKhoan
 
 
 class MenuTest(unittest.TestCase):
@@ -48,3 +49,45 @@ class MenuTest(unittest.TestCase):
         self.assertEqual(post().status_code, 201)
         self.assertEqual(post().status_code, 400)
         save.assert_called_once()
+
+    @patch("eapp.dao.save_request")
+    def test_guest_online_requires_login_and_keeps_cart(self, save):
+        self.add(1)
+        response=self.client.post("/api/orders",json=dict(mode="ONLINE",total=26250),headers=self.headers)
+        self.assertEqual(response.status_code,401)
+        self.assertEqual(response.json["login_url"],"/login?checkout=online")
+        save.assert_not_called()
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["cart"],{"1":1})
+
+    @patch("eapp.dao.save_request",return_value=40)
+    def test_customer_online_after_login_keeps_cart_and_owner(self, save):
+        self.add(1)
+        with self.client.session_transaction() as session:
+            session["order_owner"]="guest-owner"
+        self.client.get("/login?checkout=online")
+        account=TaiKhoan(ma_tk=8,ma_nd=12,ma_vt="KH",hoat_dong=1)
+        with patch("eapp.dao.authenticate",return_value=account):
+            response=self.client.post("/login",data=dict(phone="0901234567",password="password",csrf=self.headers["X-CSRF-Token"]))
+        self.assertEqual(response.location,"/menu?checkout=online")
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["cart"],{"1":1})
+            self.assertEqual(session["order_owner"],"guest-owner")
+            headers={"X-CSRF-Token":session["csrf"]}
+        with patch("eapp.dao.active_account",return_value=account):
+            response=self.client.post("/api/orders",json=dict(mode="ONLINE",total=26250),headers=headers)
+        self.assertEqual(response.status_code,201)
+        self.assertEqual(save.call_args.args[0],"ONLINE")
+        self.assertEqual(save.call_args.args[2:],(12,"guest-owner"))
+
+    @patch("eapp.dao.save_request")
+    def test_employee_cannot_place_online_order(self, save):
+        self.add(1)
+        with self.client.session_transaction() as session:
+            session["_user_id"]="9"
+            session["_fresh"]=True
+        account=TaiKhoan(ma_tk=9,ma_nd=13,ma_vt="PV",hoat_dong=1)
+        with patch("eapp.dao.active_account",return_value=account):
+            response=self.client.post("/api/orders",json=dict(mode="ONLINE",total=26250),headers=self.headers)
+        self.assertEqual(response.status_code,403)
+        save.assert_not_called()

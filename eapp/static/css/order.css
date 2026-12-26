@@ -4,7 +4,7 @@ header{border-bottom:1px solid var(--line)}
 .staff strong{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar,.foot{justify-content:space-between}
 .outline,.badge{border-radius:30px;padding:10px 16px;white-space:nowrap;font-size:14px;font-weight:600}
-.outline{border:1px solid var(--green)}
+.outline{display:inline-flex;align-items:center;justify-content:center;line-height:20px;border:1px solid var(--green)}
 .outline:hover,.choice:hover{background:#edf3ec}
 .badge{background:#f5e9d6;color:var(--rust);padding:5px 11px}
 .heading{margin:30px 0 24px}
@@ -36,7 +36,7 @@ td:nth-child(6){font-weight:600}
 .step{gap:0;border:1px solid var(--line);border-radius:20px;width:max-content}
 .step input{width:42px;text-align:center;appearance:textfield}
 .step input::-webkit-inner-spin-button{appearance:none}
-.step button,.remove,#dismiss{width:30px;height:32px;font-size:19px}
+.step button,.remove,#dismiss{display:inline-flex;align-items:center;justify-content:center;width:30px;height:32px;padding:0;font:400 20px/1 Arial,sans-serif;flex:none}
 .remove,#error{color:var(--rust)}
 .foot{align-items:flex-start}
 .foot>div:first-child{font-size:14px}
@@ -84,3 +84,6 @@ td:last-child{grid-column:4;grid-row:1}
 .scroll{margin:10px 0 16px}
 .dish img{width:36px;height:36px}
 }
+#cancelOrder{border-color:#d8b5a5;color:#943515}
+#reloadOrder,.paid-note,.invoice .pay-note{color:var(--rust);font-weight:600}
+#reloadOrder{text-decoration:underline}

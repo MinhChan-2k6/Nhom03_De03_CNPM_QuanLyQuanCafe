@@ -6,9 +6,9 @@
   <meta name="csrf" content="{{ session.csrf }}">
   <meta name="application-name" content="Quản lý quán cafe">
   <title>{% block title %}{{ shop.name }} Café · Cà phê và bánh{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='dish-images1') }}">
   {% if request.endpoint in ("index", "customer_menu") %}
-  <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/main.js', v='roles6') }}"></script>
   {% endif %}
   {% block head %}{% endblock %}
 </head>

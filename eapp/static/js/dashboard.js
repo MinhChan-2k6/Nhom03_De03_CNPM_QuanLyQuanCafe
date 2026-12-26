@@ -41,6 +41,33 @@ if(entries){
     if(!entries.children.length)addRow();
     renumber();
 }
+const imageInput=el("dishImage"), imagePreview=el("dishImagePreview");
+if(imageInput){
+    let previewUrl;
+    imageInput.addEventListener("change",()=>{
+        if(previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl=undefined;
+        imageInput.setCustomValidity("");
+        const file=imageInput.files[0];
+        if(file && file.size>5*1024*1024){
+            imageInput.setCustomValidity("Ảnh món phải có dung lượng tối đa 5 MB.");
+        }else if(file && file.type && !["image/jpeg","image/png","image/webp"].includes(file.type)){
+            imageInput.setCustomValidity("Chọn ảnh JPG, PNG hoặc WebP.");
+        }
+        if(imageInput.validationMessage && file) imageInput.reportValidity();
+        if(file && !imageInput.validationMessage){
+            previewUrl=URL.createObjectURL(file);
+            imagePreview.src=previewUrl;
+            imagePreview.hidden=false;
+        }else if(imagePreview.dataset.original){
+            imagePreview.src=imagePreview.dataset.original;
+            imagePreview.hidden=false;
+        }else{
+            imagePreview.removeAttribute("src");
+            imagePreview.hidden=true;
+        }
+    });
+}
 let pending;
 const review=el("review");
 el("back").onclick=()=>review.close();
@@ -51,6 +78,8 @@ for(const form of document.querySelectorAll("form.save")){
             announce("Cần thêm ít nhất một dòng.",true); return;
         }
         const lines=[form.dataset.info];
+        const image=form.querySelector('input[name="image"]');
+        if(image && image.files.length) lines.push("Hình ảnh · "+image.files[0].name);
         const labels={name:"Tên",unit:"Đơn vị",price:"Giá mới (VNĐ)",rate:"Mức mới (%)",day:"Ngày",role:"Vai trò",active:"Trạng thái",phone:"Số điện thoại"};
         for(const input of form.elements){
             if(!labels[input.name] || input.closest(".entry-row") || input.type==="hidden")continue;
@@ -76,7 +105,7 @@ el("accept").onclick=async()=>{
         const res=await fetch(form.action,{method:"POST",body:data});
         const result=await res.json();
         if(!res.ok){announce(result.error,true);return;}
-        sessionStorage.setItem("managerSaved","Đã lưu thành công.");
+        sessionStorage.setItem("managerSaved",form.dataset.success || "Đã lưu thành công.");
         location.assign(result.url);
     }catch{
         announce("Chưa xác nhận được kết quả. Hãy tải lại để kiểm tra trước khi thử lại.",true);

@@ -8,47 +8,53 @@
 <button type="button" class="remove" aria-label="Bỏ dòng">×</button></div>
 {% endmacro %}
 {% if tab=='users' %}
+<nav class="account-groups" aria-label="Danh mục tài khoản">
+{% for code,label in account_groups.items() %}<a href="{{ url_for('manager.dashboard',tab='users',role=code) }}" {% if selected_role==code %}aria-current="page"{% endif %}>{{ label }} <span>{{ account_counts.get(code,0) }}</span></a>{% endfor %}
+</nav>
 <details class="card"><summary>Tạo tài khoản</summary>
 <form class="save controls" action="/dashboard/create" method="post" data-title="Tạo tài khoản">
 <label>Họ tên<input name="name" required maxlength="150"></label><label>Số điện thoại<input name="phone" required type="tel" maxlength="12"></label>
 <label>Mật khẩu<input type="password" required autocomplete="new-password" name="password" minlength="8" maxlength="128"></label>
-<label>Vai trò{{ role_select() }}</label><button class="primary">Tạo tài khoản</button>
+<label>Vai trò{{ role_select(selected_role) }}</label><button class="primary">Tạo tài khoản</button>
 </form></details>
-<section class="card"><h2>Phân quyền tài khoản</h2>
+<section class="card"><h2>{{ account_groups[selected_role] }}</h2>
 {% for u in users %}<div class="list-row"><div><strong>{{ u.ho_ten }}</strong><p>{{ u.dien_thoai or 'Chưa có số điện thoại' }}</p></div>
 {% if u.ma_tk==current_user.ma_tk %}<span>Quản lý · Bạn</span>
-{% else %}<form class="controls save" action="/dashboard/access" method="post" data-title="Thay đổi quyền truy cập" data-info="{{ u.ho_ten }} · {{ u.dien_thoai }}">
+{% else %}<div class="controls"><form class="controls save" action="/dashboard/access" method="post" data-title="Thay đổi quyền truy cập" data-info="{{ u.ho_ten }} · {{ u.dien_thoai }}">
 <input type="hidden" name="id" value="{{ u.ma_tk }}">{{ role_select(u.ma_vt) }}
-<select name="active" aria-label="Trạng thái"><option value="1">Hoạt động</option><option value="0" {% if not u.hoat_dong %}selected{% endif %}>Đã khóa</option></select><button>Lưu</button></form>{% endif %}</div>{% endfor %}
+<select name="active" aria-label="Trạng thái"><option value="1">Hoạt động</option><option value="0" {% if not u.hoat_dong %}selected{% endif %}>Đã khóa</option></select><button>Lưu</button></form>
+<form class="save" action="/dashboard/delete-account" method="post" data-title="Xóa tài khoản" data-success="Đã xóa tài khoản." data-info="{{ u.ho_ten }} · {{ u.dien_thoai }}. Tài khoản sẽ không thể đăng nhập nữa. Lịch sử đơn hàng và hóa đơn vẫn được giữ. Thao tác này không thể hoàn tác.">
+<input type="hidden" name="id" value="{{ u.ma_tk }}"><button class="danger" aria-label="Xóa tài khoản {{ u.ho_ten }}">Xóa</button></form>
+</div>{% endif %}</div>{% else %}<p class="empty">Chưa có tài khoản trong danh mục này.</p>{% endfor %}
 </section>
 {% elif tab=='rules' %}
-<section class="card"><h2>Phí phục vụ</h2><p>Giá và phí mới chỉ áp dụng cho hóa đơn lập sau khi lưu.</p>
+<section class="card"><h2>Phí phục vụ</h2><p>Mức phí mới chỉ áp dụng cho hóa đơn lập sau khi lưu.</p>
 {% if rule %}<form class="save controls" action="/dashboard/fee" method="post" data-title="Thay đổi phí phục vụ" data-info="Mức cũ {{ rule.ty_le_bp|qty(100) }}%">
 <input type="hidden" name="id" value="{{ rule.ma_qd }}"><label>Mức phí (%)<input type="number" name="rate" value="{{ rule.ty_le_bp|qty(100) }}" step="0.01" min="0" required></label><button class="primary">Lưu mức phí</button></form>{% else %}<p>Chưa khởi tạo quy định phí.</p>{% endif %}</section>
-<section class="card"><h2>Đơn giá món</h2>
-{% for m in dishes %}<div class="list-row"><div>{{ m.ten_mon }}<p>{{ m.don_gia|vnd }} / {{ m.don_vi }}</p></div>
-<form class="save controls" action="/dashboard/price" method="post" data-title="Cập nhật đơn giá" data-info="{{ m.ten_mon }} · Giá cũ {{ m.don_gia|vnd }}">{{ key(m) }}
-<input type="number" required name="price" aria-label="Đơn giá {{ m.ten_mon }}" min="0" value="{{ m.don_gia }}"><button>Lưu giá</button></form></div>
-{% else %}<p>Chưa có món.</p>{% endfor %}</section>
 {% else %}
 {% if item or request.args.get('new') %}
 <section class="card"><h2>{{ 'Sửa món' if item else 'Thêm món' }}</h2>
 {% if stock %}
-<form method="post" class="save" action="/dashboard/{{ 'edit' if item else 'add' }}" data-title="Xác nhận thông tin món" data-info="{{ ('Giá cũ ' ~ (item.don_gia|vnd)) if item else '' }}">
+<form method="post" enctype="multipart/form-data" class="save" action="/dashboard/{{ 'edit' if item else 'add' }}" data-title="Xác nhận thông tin món" data-info="{{ ('Giá cũ ' ~ (item.don_gia|vnd)) if item else '' }}">
 {% if item %}{{ key(item) }}{% endif %}
 <div class="controls"><label>Tên món<input name="name" maxlength="160" required value="{{ item.ten_mon if item else '' }}"></label>
 <label>Đơn vị tính<input name="unit" required maxlength="32" value="{{ item.don_vi if item else '' }}"></label>
 <label>Đơn giá (VNĐ)<input name="price" type="number" min="0" required value="{{ item.don_gia if item else '' }}"></label></div>
+<label class="dish-image-field">Hình ảnh món {{ '(không bắt buộc khi sửa)' if item else '(bắt buộc)' }}
+<input type="file" id="dishImage" name="image" accept="image/jpeg,image/png,image/webp" {% if not item %}required{% endif %}>
+<small>JPG, PNG hoặc WebP, tối đa 5 MB.{{ ' Không chọn ảnh mới để giữ ảnh hiện tại.' if item else '' }}</small>
+<img id="dishImagePreview" class="dish-image-preview" alt="Ảnh món" {% if item and pictures.get(item.ma_mon) %}src="{{ pictures[item.ma_mon] }}" data-original="{{ pictures[item.ma_mon] }}"{% else %}hidden{% endif %}>
+</label>
 <h3>Định mức cho một phần</h3>
 <template id="row">{{ recipe_line() }}</template>
 <div id="entries">{% for r in recipe %}{{ recipe_line(r.ma_nl,r.luong_mot_phan|qty) }}{% endfor %}</div>
-<div class="controls"><button id="addRow" type="button">＋ Nguyên liệu</button><a href="?tab=menu">Hủy</a><button class="primary">Lưu món</button></div></form>
+<div class="controls action-row"><button id="addRow" type="button">＋ Nguyên liệu</button><a class="text-action" href="?tab=menu">Hủy</a><button class="primary">Lưu món</button></div></form>
 {% else %}<p>Hãy <a href="?tab=receive">nhập nguyên liệu</a> trước để thiết lập định mức.</p>{% endif %}</section>
 {% endif %}
 <section class="card"><div class="line"><h2>Thực đơn</h2><a class="primary" href="?tab=menu&new=1">＋ Thêm món</a></div>
 {% for m in dishes %}<div class="list-row"><div class="product">{% if pictures[m.ma_mon] %}<img src="{{ pictures[m.ma_mon] }}" alt="">{% endif %}<div><strong>{{ m.ten_mon }}</strong>
 <p>{{ m.don_gia|vnd }} / {{ m.don_vi }}{{ ' · Ngừng bán' if not m.dang_ban }}</p></div></div>
-<div class="controls"><a href="?tab=menu&edit={{ m.ma_mon }}">Sửa</a>
+<div class="controls action-row"><a class="text-action" href="?tab=menu&edit={{ m.ma_mon }}">Sửa</a>
 <form class="save" action="/dashboard/{{ 'hide' if m.dang_ban else 'show' }}" method="post" data-title="{{ 'Xóa khỏi thực đơn' if m.dang_ban else 'Bán lại món' }}" data-info="{{ m.ten_mon }} · {{ m.don_gia|vnd }} / {{ m.don_vi }}. Hóa đơn cũ vẫn được giữ nguyên.">
 {{ key(m) }}<button>{{ 'Xóa' if m.dang_ban else 'Bán lại' }}</button></form></div></div>
 {% else %}<p>Chưa có món trong danh mục.</p>{% endfor %}</section>

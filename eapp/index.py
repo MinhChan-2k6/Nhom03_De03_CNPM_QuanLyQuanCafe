@@ -15,6 +15,9 @@ from eapp.cashier import cashier, seed_cashier, seed_stock
 
 from eapp.manager import manager, seed_manager
 
+from eapp.vnpay import payments
+from eapp.database import failure_detail
+app.register_blueprint(payments)
 app.register_blueprint(manager)
 app.cli.add_command(seed_manager)
 app.register_blueprint(cashier)
@@ -41,8 +44,25 @@ def seed_menu():
         raise click.ClickException("Kiểm tra .env và chạy python -m eapp.models trước.") from exc
 
 
+@app.cli.command("seed-admin")
+@click.password_option(prompt="Mật khẩu cho tài khoản admin")
+def seed_admin(password):
+    """Tạo tài khoản quản lý admin theo yêu cầu; không ghi đè tài khoản cũ."""
+    try:
+        created = dao.create_admin(password)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        raise click.ClickException(failure_detail(exc)) from None
+    click.echo("Đã tạo tài khoản quản lý admin." if created
+               else "Tài khoản quản lý admin đã tồn tại với mật khẩu này.")
+
+
 @app.route("/")
 def index():
+    if current_user.is_authenticated and current_user.ma_vt != "KH":
+        return account_home()
     session.setdefault("csrf", secrets.token_hex(24))
     return render_template("index.html", shop=SHOP)
 
@@ -86,30 +106,47 @@ def valid_token():
 
 @app.route("/login", methods=["GET", "POST"])
 def login_view():
+    if request.args.get("checkout")=="online":
+        session["checkout_mode"]="ONLINE"
     if current_user.is_authenticated:
+        if current_user.ma_vt=="KH" and session.pop("checkout_mode",None)=="ONLINE":
+            return redirect(url_for("customer_menu",checkout="online"))
         return account_home()
     if request.method == "GET":
         return auth_page("login.html")
     if not valid_token():
         return auth_page("login.html", {"form": "Phiên đã hết hạn. Vui lòng thử lại."}, 403)
     password = request.form.get("password", "")
-    phone = submitted_phone()
-    if not phone:
-        return auth_page("login.html", {"phone": PHONE_ERROR}, 400)
+    # Giữ tương thích với form /login cũ gửi trường phone.
+    raw = request.form.get("identifier", request.form.get("phone", "")).strip()
+    if raw.casefold() == "admin":
+        identifier = "admin"
+    elif re.fullmatch(PHONE_PATTERN, raw):
+        identifier = "0" + raw[-9:]
+    else:
+        return auth_page("login.html", {"identifier":
+            "Nhập số điện thoại Việt Nam hợp lệ hoặc tên đăng nhập admin."}, 400)
     if not password or len(password) > 128:
         return auth_page("login.html", {"form": "Vui lòng nhập mật khẩu."}, 400)
     try:
-        account = dao.authenticate(phone, password)
+        account = dao.authenticate(identifier, password)
     except SQLAlchemyError:
         db.session.rollback()
         return auth_page("login.html", {"form": "Chưa thể đăng nhập. Vui lòng thử lại sau."}, 503)
     if not account:
         return auth_page("login.html", {"form": "Thông tin đăng nhập chưa đúng hoặc tài khoản đã bị khóa."}, 401)
     cart = session.get("cart", {})
+    owner = session.get("order_owner")
+    checkout_mode = session.get("checkout_mode")
     session.clear()
     login_user(account)
-    session["cart"] = cart
+    if account.ma_vt == "KH":
+        session["cart"] = cart
+        if owner:
+            session["order_owner"] = owner
     session["csrf"] = secrets.token_hex(24)
+    if account.ma_vt=="KH" and checkout_mode=="ONLINE":
+        return redirect(url_for("customer_menu",checkout="online"))
     return account_home()
 
 
@@ -168,6 +205,9 @@ def error(message, status=400):
 
 @app.before_request
 def validate_api():
+    if (request.endpoint in ("get_menu","carts","orders","payments.mine","payments.start","payments.check")
+            and current_user.is_authenticated and current_user.ma_vt != "KH"):
+        return error("Chỉ khách hàng và khách vãng lai được đặt món.",403)
     if request.path.startswith("/api/") and request.method in ("POST", "PUT", "DELETE"):
         if not session.get("csrf") or request.headers.get("X-CSRF-Token") != session["csrf"]:
             return error("Phiên đã hết hạn. Hãy tải lại trang.", 403)
@@ -178,8 +218,9 @@ def validate_api():
 @app.errorhandler(SQLAlchemyError)
 def database_failure(exc):
     db.session.rollback()
+    app.logger.error("%s %s: %s", request.method, request.path, failure_detail(exc))
     if request.path.startswith("/api/"):
-        return error("Không kết nối được cơ sở dữ liệu. Giỏ hàng vẫn được giữ.", 503)
+        return error("Không truy cập hoặc xử lý được dữ liệu. Giỏ hàng vẫn được giữ.", 503)
     return "Không thể truy cập dữ liệu.", 503
 
 
@@ -240,6 +281,9 @@ def orders():
     cart = session.get("cart", {})
     if mode not in ("ONLINE", "TAI_QUAN") or not 1 <= len(cart) <= 10:
         return error("Hãy chọn hình thức và 1–10 món.")
+    if mode=="ONLINE" and not current_user.is_authenticated:
+        return jsonify(error="Vui lòng đăng nhập để đặt món online. Giỏ hàng vẫn được giữ.",
+                       login_url=url_for("login_view",checkout="online")),401
     if any(int(k) < 0 for k in cart):
         return error("Không thể gửi món từ thực đơn xem thử.", 409)
     items, rate = dao.catalog([int(k) for k in cart])
@@ -249,7 +293,8 @@ def orders():
     if bill["unavailable"] or body.get("total") != bill["total"]:
         return error("Giỏ hàng hoặc giá đã thay đổi. Kiểm tra lại trước khi gửi.", 409)
     customer = current_user.ma_nd if current_user.is_authenticated else None
-    number = dao.save_request(mode, bill["items"], customer)
+    owner = session.setdefault("order_owner",secrets.token_hex(24))
+    number = dao.save_request(mode, bill["items"], customer, owner)
     session.pop("cart", None)
     return jsonify(id=number, mode=mode, total=bill["total"]), 201
 
@@ -260,8 +305,8 @@ def check_db():
     try:
         with db.engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-    except SQLAlchemyError:
-        raise SystemExit("Không kết nối được MySQL. Kiểm tra dịch vụ và biến DB_*.")
+    except SQLAlchemyError as exc:
+        raise click.ClickException(failure_detail(exc)) from None
     print("Kết nối MySQL thành công.")
 
 

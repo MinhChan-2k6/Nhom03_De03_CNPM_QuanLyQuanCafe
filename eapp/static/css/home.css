@@ -60,7 +60,7 @@ article:hover img{transform:scale(1.045)}
 article h3{font-size:18px;margin:17px 17px 4px;letter-spacing:-.45px;overflow-wrap:anywhere}
 article p{font-size:13px;margin:0 17px 10px}
 article .row{margin:auto 17px 16px;justify-content:space-between;font-weight:600;color:var(--rust);font-size:17px}
-.plus,#close{width:39px;height:39px;font:400 26px Arial}
+.plus,#close{display:inline-flex;align-items:center;justify-content:center;width:39px;height:39px;padding:0;font:400 26px/1 Arial,sans-serif;flex:none}
 #more{display:block;margin:26px auto 0}
 #notice:not(:empty),#preview{padding:15px 0}
 #about{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;margin-bottom:70px}
@@ -94,8 +94,8 @@ dialog p{font-size:14px}
 #lines img{width:74px;height:80px;border-radius:12px}
 #lines b{margin-left:auto}
 .quantity{display:flex;align-items:center;gap:10px;margin-top:8px}
-.quantity button{width:32px;height:32px}
-.quantity button:last-child{background:none;color:var(--rust);font-size:12px}
+.quantity button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;font:400 18px/1 Arial,sans-serif;flex:none}
+.quantity button:last-child{background:none;color:var(--rust);font:500 12px/1 Be,Arial,sans-serif}
 fieldset{margin:14px 0;padding:0;border:0;accent-color:var(--green)}
 legend{margin-bottom:10px;font-weight:600}
 fieldset label{margin-right:18px}
@@ -205,3 +205,31 @@ dialog{padding:18px}#lines img{width:55px;height:64px}#lines .row{gap:8px;font-s
   .welcome h1{font-size:clamp(29px,7vw,36px)}
 }
 @media(max-width:370px){.nav .brand small{display:none}}
+.track-card{padding:18px;border:1px solid var(--line);border-radius:18px;background:white;margin-bottom:14px}
+.track-card small{color:var(--rust);font-weight:600}
+.track-card h3{margin:8px 0 10px;line-height:1.4}
+.track-card b{display:block;margin-top:12px}
+.track-card button.primary{margin:14px 0 0;font-size:14px}
+.track-clock{display:flex;align-items:center;justify-content:space-between;padding:10px 0 16px;margin-bottom:10px;position:relative}
+.track-clock:after{content:"";height:6px;border-radius:6px;position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(to right,var(--green) var(--remaining),#f2ece3 var(--remaining))}
+.track-clock strong{font:600 24px F;letter-spacing:1px;color:var(--rust)}
+#tracking:not([hidden])+#lines:has(>p:first-child){display:none}
+#cart .track-card{padding:18px 17px 16px;margin-bottom:16px}
+.track-card h3{font-size:18px;letter-spacing:-.4px;margin:6px 0 13px}
+.bill-item{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:5px 0;color:#555c53;font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.bill-item>*:last-child{white-space:nowrap}
+.bill-item.due{margin-top:9px;border-top:1px dashed var(--line);padding-top:12px;font-size:16px;color:var(--green)}
+.bill-item.due b{margin:0}
+.bill-item.due b:last-child{color:var(--rust)}
+.track-card .pay-message:not(:empty){margin-top:9px;font-size:13px;line-height:1.55}
+.verify-order{border:1px solid var(--line);border-radius:28px;width:100%;margin-top:14px;padding:12px;font-size:14px;font-weight:600}
+.verify-order:hover{background:#edf2ec}
+#recentOrders{margin:20px 0 0;border-top:1px solid var(--line)}
+#recentOrders summary{cursor:pointer;padding:14px 0;font-size:14px;font-weight:600}
+#recentOrders .bill-item{font-size:13px;padding:10px 0;border-top:1px solid var(--line)}
+#cartResult{padding:12px 14px;background:#e9f2e6;color:var(--green);border-radius:14px;margin-bottom:15px}
+.pay-return{display:grid;place-items:center;min-height:100vh;padding:20px}
+.pay-return main{max-width:470px;background:white;padding:30px;border:1px solid var(--line);border-radius:24px}
+.pay-return h1{font-size:34px}
+.pay-return p{margin:14px 0}
+.pay-return button{padding:14px 24px;margin-top:22px}

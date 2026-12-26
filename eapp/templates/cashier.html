@@ -1,9 +1,10 @@
 {% extends 'layout/base.html' %}
 {% block title %}Thu ngân · {{ shop.name }} Café{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/order.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/order.css',v='dish-images1') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/cashier.css') }}">
-<script defer src="{{ url_for('static',filename='js/cashier.js') }}"></script>
+<script defer src="{{ url_for('static',filename='js/cashier.js',v='roles6') }}"></script>
+<script defer src="{{ url_for('static',filename='js/queue.js') }}"></script>
 {% endblock %}
 {% block header %}
 <header><div class="wrap nav">
@@ -20,21 +21,22 @@
 <a class="outline" href="{{ url_for('cashier.desk',state=state) }}">↻ Làm mới</a></div>
 <div class="tabs" aria-label="Trạng thái hóa đơn">
 {% for key,label in states.items() %}
-<a href="{{ url_for('cashier.desk',state=key) }}" {% if state==key %}aria-current="page"{% endif %}>{{ label }}</a>
+<a href="{{ url_for('cashier.desk',state=key) }}" {% if state==key %}aria-current="page"{% endif %}>{{ "Chờ xử lý" if key=="CHO" else label }}</a>
 {% endfor %}</div>
 {% for category,msg in get_flashed_messages(with_categories=true) %}
 <p class="alert {{ category }}" role="status">{{ msg }}</p>
 {% endfor %}
+{% set labels={'DESK':'Chờ mở thanh toán','READY':'Chờ khách thanh toán','PAYING':'Chờ VNPay xác nhận','PAID':'Chờ đối soát'} %}
 <div class="desk">
 <aside>
 <div class="bar"><h2>Hóa đơn</h2><b class="badge">{{ bills|length }}</b></div>
-<div class="tickets">
+<div class="tickets" {% if state=='CHO' %}data-live="cashier"{% endif %}>
 {% for row in bills %}
-<a href="{{ url_for('cashier.desk',state=state,id=row.ma_hd) }}" {% if bill and row.ma_hd==bill.ma_hd %}aria-current="page"{% endif %}>
+<a data-key="{{ row.ma_hd }}-{{ row.phase }}" href="{{ url_for('cashier.desk',state=state,id=row.ma_hd) }}" {% if bill and row.ma_hd==bill.ma_hd %}aria-current="page"{% endif %}>
 <div class="bar"><strong>#{{ row.ma_hd }}</strong><span>{{ 'Online' if row.hinh_thuc=='ONLINE' else 'Tại quán' }}</span></div>
 <div class="guest">{{ row.ho_ten or 'Khách vãng lai' }}</div>
-<strong>{{ row.tong_thanh_toan|vnd }}</strong>
-<small>{{ (row.luc_xu_ly or row.luc_gui).strftime('%H:%M · %d/%m/%Y') }}</small>
+{% if state=='CHO' and row.phase in labels %}<small>{{ labels[row.phase] }}</small>{% elif row.ma_gd %}<small>Đã trả qua VNPay</small>{% endif %}<strong>{{ row.tong_thanh_toan|vnd }}</strong>
+<small>{{ (row.luc_xu_ly or row.luc_gui or row.luc_lap).strftime('%H:%M · %d/%m/%Y') }}</small>
 </a>
 {% else %}<p>Danh sách trống.</p>{% endfor %}
 </div>
@@ -42,8 +44,14 @@
 <section class="invoice">
 {% if bill %}
 <div class="receipt-title"><strong>{{ shop.name }} Café</strong><div>Hóa đơn thanh toán</div></div>
-<div class="bar"><h2>Hóa đơn #{{ bill.ma_hd }}</h2><span class="status {{ state }}">{{ states[state] }}</span></div>
+<div class="bar"><h2>Hóa đơn #{{ bill.ma_hd }}</h2><span class="status {{ state }}">{{ labels.get(bill.phase,states[state]) if state=='CHO' else states[state] }}</span></div>
 <div class="details">
+{% if state=='CHO' %}
+{% if bill.phase=='DESK' %}<p>Kiểm tra hóa đơn trước khi mở nút thanh toán trong giỏ hàng của khách.</p>
+{% elif bill.phase=='READY' %}<p>Khách đã có thể thanh toán trong giỏ hàng.</p>
+{% elif bill.phase=='PAYING' %}<p>Mã tham chiếu · {{ bill.tham_chieu }} · Không thu thêm tiền.</p>{% endif %}
+{% endif %}
+{% if bill.ma_gd %}<strong class="paid-note">Đã trả qua VNPay Sandbox · GD {{ bill.ma_gd }} · Không thu thêm</strong>{% endif %}
 <p>{{ bill.ho_ten or 'Khách vãng lai' }} · {{ 'Online' if bill.hinh_thuc=='ONLINE' else 'Tại quán' }} · Yêu cầu #{{ bill.ma_yc }}</p>
 <p>Phục vụ · {{ bill.phuc_vu }} · {{ bill.luc_lap.strftime('%H:%M %d/%m/%Y') }}</p>
 {% if bill.luc_xu_ly %}<p>Thu ngân · {{ bill.thu_ngan }} · {{ bill.luc_xu_ly.strftime('%H:%M %d/%m/%Y') }}</p>{% endif %}
@@ -60,8 +68,16 @@
 <div class="bar grand">Tổng thanh toán <strong>{{ bill.tong_thanh_toan|vnd }}</strong></div>
 {% if state=='CHO' %}
 <div class="actions">
-<button class="outline cancel" id="cancel">Hủy hóa đơn</button>
-<button class="primary" id="pay">Xác nhận đã thu tiền</button>
+{% if not bill.ma_gd and bill.phase!='PAYING' %}<button class="outline cancel" id="cancel">Hủy hóa đơn</button>{% endif %}
+{% if bill.phase in ('DESK','PAYING') %}
+<form method="post" action="{{ url_for('cashier.process',number=bill.ma_hd,action='open' if bill.phase=='DESK' else 'check') }}">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<input type="hidden" name="total" value="{{ bill.tong_thanh_toan|int }}">
+<button type="submit" class="primary" id="gateway">{{ 'Mở thanh toán VNPay' if bill.phase=='DESK' else 'Kiểm tra giao dịch' }}</button>
+</form>
+{% elif bill.phase!='READY' %}
+<button class="primary" id="pay" data-vnp="{{ 1 if bill.ma_gd else 0 }}">{{ 'Xác nhận đối soát' if bill.ma_gd else 'Xác nhận đã thu tiền' }}</button>
+{% endif %}
 </div>
 {% elif state=='DA_THU' %}
 <button class="primary" id="print">In hóa đơn <svg viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg></button>

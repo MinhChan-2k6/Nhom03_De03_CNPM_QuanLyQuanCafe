@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kết quả thanh toán · Mơ Café</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/home.css') }}">
+</head><body class="pay-return">
+<main><div class="eyebrow">Mơ Café · VNPay Sandbox</div>
+{% if state=='PAID' %}<h1>Đã thanh toán</h1><p>Thu ngân sẽ đối soát giao dịch. Bạn không cần trả thêm.</p>
+{% elif state=='READY' %}<h1>Giao dịch không thành công</h1><p>Quay về giỏ hàng để kiểm tra đơn trước khi thử lại.</p>
+{% else %}<h1>Đang kiểm tra giao dịch</h1><p>Quay lại giỏ hàng và chọn “Kiểm tra giao dịch”. Nếu đã trả tiền, đừng thanh toán lại.</p>{% endif %}
+<p>Bạn có thể đóng tab này và quay lại tab Mơ Café ban đầu.</p>
+<button class="primary" onclick="window.close()">Đóng tab này</button>
+</main></body></html>

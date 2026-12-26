@@ -16,23 +16,23 @@
     <div class="eyebrow">Hỏi đáp cùng {{ shop.name }} Café</div>
     <h2 id="faq-title">Câu hỏi thường gặp</h2>
     <details name="faq" open>
-      <summary>Đặt món online có cần thanh toán trước không?</summary>
-      <p>Không. {{ shop.name }} hiện nhận đặt món trước trên website và thu tiền tại quán. Bạn chọn “Online” để gửi yêu cầu trước khi đến. Website chưa hỗ trợ thanh toán trực tuyến.</p>
+      <summary>Thanh toán đơn online thế nào?</summary>
+      <p>Khi phục vụ xác nhận món và thu ngân mở thanh toán, bạn có thể trả qua VNPay Sandbox trong giỏ hàng.</p>
     </details>
     <details name="faq">
-      <summary>Mình đặt trước rồi đến quán nhận món thế nào?</summary>
+      <summary>Mình đặt món online thế nào?</summary>
       <ol>
         <li>Chọn món trong <a href="{{ url_for('customer_menu') if current_user.is_authenticated and current_user.ma_vt == 'KH' else '#menu' }}">thực đơn</a>, mở giỏ hàng và kiểm tra số lượng.</li>
-        <li>Chọn <strong>Online</strong>, nhấn <strong>Gửi yêu cầu gọi món</strong> rồi lưu lại mã hiện trên màn hình.</li>
-        <li>Khi đến quán, đưa mã cho nhân viên để đối chiếu món. Kiểm tra hóa đơn và thanh toán với thu ngân trước khi nhận món.</li>
+        <li>Chọn <strong>Online</strong> và đăng nhập tài khoản khách hàng nếu chưa đăng nhập. Các món trong giỏ sẽ được giữ lại.</li>
+        <li>Kiểm tra giỏ hàng, nhấn <strong>Gửi yêu cầu gọi món</strong> rồi theo dõi mã đơn và hướng dẫn thanh toán trong giỏ.</li>
       </ol>
     </details>
     <details name="faq">
       <summary>Gọi món và thanh toán tại quán thế nào?</summary>
       <ol>
         <li>Thêm món vào giỏ, chọn <strong>Tại quán</strong> và nhấn <strong>Gửi yêu cầu gọi món</strong>.</li>
-        <li>Đọc mã yêu cầu cho nhân viên để kiểm tra món và lập hóa đơn.</li>
-        <li>Kiểm tra số lượng, phí phục vụ và tổng tiền. Thanh toán tại quầy và báo thu ngân nếu bạn cần in hóa đơn.</li>
+        <li>Chờ nhân viên duyệt trong 2 phút. Nếu hết hạn, hãy đặt lại.</li>
+        <li>Kiểm tra số lượng, phí phục vụ và tổng tiền. Khi thu ngân mở thanh toán, bấm Thanh toán bằng VNPay Sandbox trong giỏ hàng và báo thu ngân nếu cần in hóa đơn.</li>
       </ol>
     </details>
     <details name="faq">

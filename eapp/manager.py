@@ -6,7 +6,7 @@ import re
 import secrets
 
 import click
-from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 from flask.cli import with_appcontext
 from flask_login import current_user
 from sqlalchemy import text
@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from eapp import dao, db, utils
+from eapp.dish_images import save_image, discard_image
 from eapp.menu import SHOP
 from eapp.models import TaiKhoan, NguoiDung
 
@@ -21,6 +22,8 @@ manager = Blueprint("manager", __name__)
 TABS = dict(home="Tổng quan", stock="Kho nguyên liệu", receive="Nhập hàng",
             close="Chốt kho", reports="Báo cáo", menu="Danh mục món",
             rules="Quy định", users="Tài khoản")
+ACCOUNT_GROUPS = {"KH":"Khách hàng", "PV":"Nhân viên phục vụ",
+                  "TN":"Nhân viên thu ngân", "QL":"Quản lý"}
 
 
 def run(query, **args):
@@ -133,25 +136,25 @@ def report(ctx, today):
 def balances(day, lock=False):
     if lock:
         run("SELECT ma_nl FROM nguyen_lieu ORDER BY ma_nl FOR UPDATE").all()
-    data = rows("""WITH movements AS (
-        SELECT ma_nl, SUM(IF(ngay=:day,nhap,0)) incoming,
+    data = rows("""WITH prev_day AS (
+        SELECT ma_nl,MAX(ngay) prev FROM ton_kho_ngay WHERE ngay<:day GROUP BY ma_nl),
+        movements AS (
+        SELECT v.ma_nl, SUM(IF(ngay=:day,nhap,0)) incoming,
             SUM(IF(ngay=:day,xuat,0)) outgoing,
-            SUM(IF(ngay<:day,nhap-xuat,0)) prior_net,MAX(ngay) last_move
-        FROM v_bien_dong GROUP BY ma_nl)
-        SELECT n.*,COALESCE(m.incoming,0) incoming,COALESCE(m.outgoing,0) outgoing,
-          COALESCE((SELECT t.ton_cuoi FROM ton_kho_ngay t WHERE t.ma_nl=n.ma_nl AND t.ngay<:day
-            ORDER BY t.ngay DESC LIMIT 1),m.prior_net,0) opening,
-          m.last_move,(SELECT MAX(ngay) FROM ton_kho_ngay WHERE ma_nl=n.ma_nl) last_close
-        FROM nguyen_lieu n LEFT JOIN movements m USING(ma_nl) ORDER BY n.ten_nl""",day=day)
+            SUM(IF(ngay<:day AND (prev IS NULL OR ngay>prev),nhap-xuat,0)) delta,
+            SUM(IF(ngay>:day,nhap-xuat,0)) later
+        FROM v_bien_dong v LEFT JOIN prev_day USING(ma_nl) GROUP BY v.ma_nl)
+        SELECT n.ma_nl,n.ten_nl,n.don_vi,n.ton_hien_tai-COALESCE(m.later,0) ton_hien_tai,
+          COALESCE(m.incoming,0) incoming,COALESCE(m.outgoing,0) outgoing,
+          COALESCE(t.ton_cuoi,0)+COALESCE(m.delta,0) opening
+        FROM nguyen_lieu n LEFT JOIN movements m USING(ma_nl)
+        LEFT JOIN prev_day p USING(ma_nl) LEFT JOIN ton_kho_ngay t
+        ON t.ma_nl=n.ma_nl AND t.ngay=p.prev ORDER BY n.ten_nl,n.ma_nl""",day=day)
     result = []
     for r in data:
         closing = r.opening + r.incoming - r.outgoing
         reason = ""
-        if r.last_close and r.last_close >= day:
-            reason = "Đã chốt ngày này hoặc ngày sau"
-        elif r.last_move and r.last_move > day:
-            reason = "Đã có giao dịch sau ngày chọn"
-        elif closing != r.ton_hien_tai:
+        if closing != r.ton_hien_tai:
             reason = "Chênh lệch tồn kho"
         result.append(dict(r,closing=closing,reason=reason))
     return result
@@ -184,9 +187,9 @@ def dashboard():
             data=saved or balances(day)
             ctx.update(day=day,saved=bool(saved),balances=data,
                        can_close=bool(data) and not saved and not any(r["reason"] for r in data))
-        if tab in ("menu","rules"):
+        if tab=="menu":
             dishes = rows("SELECT * FROM mon ORDER BY dang_ban DESC,ma_mon")
-            ctx.update(dishes=dishes,pictures={m.ma_mon:utils.product(m.ma_mon,m.ten_mon,m.don_vi,m.don_gia)["image"] for m in dishes})
+            ctx.update(dishes=dishes,pictures={m.ma_mon:utils.product(m.ma_mon,m.ten_mon,m.don_vi,m.don_gia,m.hinh_anh)["image"] for m in dishes})
             edit=request.args.get("edit",type=int)
             if edit:
                 item=next((m for m in dishes if m.ma_mon==edit),None)
@@ -194,9 +197,15 @@ def dashboard():
                     raise ValueError("Không tìm thấy món.")
                 ctx.update(item=item,recipe=rows("SELECT * FROM dinh_muc WHERE ma_mon=:m ORDER BY ma_nl",m=edit))
         if tab=="users":
+            selected_role=request.args.get("role","KH")
+            if selected_role not in ACCOUNT_GROUPS:
+                selected_role="KH"
+            counts={r.ma_vt:r.total for r in rows("SELECT ma_vt,COUNT(*) total FROM tai_khoan GROUP BY ma_vt")}
             ctx.update(roles=rows("SELECT * FROM vai_tro ORDER BY ma_vt"),
+                account_groups=ACCOUNT_GROUPS, selected_role=selected_role, account_counts=counts,
                 users=rows("""SELECT a.ma_tk,a.ma_vt,a.hoat_dong,n.ho_ten,n.dien_thoai
-                   FROM tai_khoan a JOIN nguoi_dung n USING(ma_nd) ORDER BY a.ma_tk"""))
+                   FROM tai_khoan a JOIN nguoi_dung n USING(ma_nd)
+                   WHERE a.ma_vt=:role ORDER BY a.ma_tk""",role=selected_role))
     except ValueError as exc:
         ctx["problem"]=str(exc)
     return render_template("dashboard.html",**ctx)
@@ -233,6 +242,15 @@ def receive(form):
 
 def close_day(form):
     day=day_value(form.get("day"))
+    if run("SELECT 1 FROM ton_kho_ngay WHERE ngay=:d LIMIT 1 FOR UPDATE",d=day).first():
+        raise ValueError("Ngày này đã chốt.")
+    if day==dao.local_time().date() and run("""SELECT 1 FROM xu_ly_don x
+            LEFT JOIN hoa_don h USING(ma_yc)
+            WHERE (x.tinh_trang IN ('DESK','READY','PAID') OR
+                  (x.tinh_trang='PAYING' AND x.bat_dau+INTERVAL 15 MINUTE>:now))
+            AND h.trang_thai='CHO'
+            LIMIT 1 FOR UPDATE""",now=dao.local_time()).first():
+        raise ValueError("Còn đơn chờ thu ngân, đang thanh toán hoặc cần đối soát.")
     data=balances(day,True)
     if not data or any(r["reason"] for r in data):
         raise ValueError("Không thể chốt. Tải lại bảng đối chiếu để xem dòng cần kiểm tra.")
@@ -265,7 +283,7 @@ def change_fee(form):
     return dict(tab="rules")
 
 
-def dish(form,action):
+def dish(form,action,image_file=None):
     key=form.get("id",type=int)
     if action!="add":
         item=run("SELECT * FROM mon WHERE ma_mon=:k FOR UPDATE",k=key).mappings().first()
@@ -277,9 +295,6 @@ def dish(form,action):
         run("UPDATE mon SET dang_ban=:s WHERE ma_mon=:k",s=int(action=="show"),k=key)
         return dict(tab="menu")
     price=amount(form.get("price",""),0,"Đơn giá")
-    if action=="price":
-        run("UPDATE mon SET don_gia=:p WHERE ma_mon=:k",p=price,k=key)
-        return dict(tab="rules")
     name,unit=form.get("name","").strip(),form.get("unit","").strip()
     if not 0<len(name)<=160 or not 0<len(unit)<=32:
         raise ValueError("Kiểm tra tên món và đơn vị tính.")
@@ -293,10 +308,14 @@ def dish(form,action):
             raise ValueError(f"Dòng {i}: nguyên liệu trùng hoặc không tồn tại.")
         recipe[mid]=amount(q,3,f"Dòng {i}: định mức",True)
     if action=="add":
-        key=run("INSERT INTO mon(ten_mon,don_vi,don_gia) VALUES (:n,:u,:p)",n=name,u=unit,p=price).lastrowid
+        if not image_file:
+            raise ValueError("Vui lòng chọn hình ảnh cho món mới.")
+        key=run("INSERT INTO mon(ten_mon,don_vi,don_gia,hinh_anh) VALUES (:n,:u,:p,:image)",
+                n=name,u=unit,p=price,image=image_file).lastrowid
     else:
         original=dict(run("SELECT ma_nl,luong_mot_phan FROM dinh_muc WHERE ma_mon=:k FOR UPDATE",k=key).all())
-        run("UPDATE mon SET ten_mon=:n,don_vi=:u,don_gia=:p WHERE ma_mon=:k",n=name,u=unit,p=price,k=key)
+        run("UPDATE mon SET ten_mon=:n,don_vi=:u,don_gia=:p,hinh_anh=COALESCE(:image,hinh_anh) WHERE ma_mon=:k",
+            n=name,u=unit,p=price,image=image_file,k=key)
         if recipe==original:
             return dict(tab="menu")
         if original and run("""SELECT 1 FROM ct_hoa_don c JOIN hoa_don h USING(ma_hd)
@@ -309,6 +328,16 @@ def dish(form,action):
 
 
 def account(form,action):
+    if action=="delete-account":
+        key=form.get("id",type=int)
+        if key==current_user.ma_tk:
+            raise ValueError("Không thể xóa tài khoản quản lý đang đăng nhập.")
+        existing=run("SELECT ma_vt FROM tai_khoan WHERE ma_tk=:k FOR UPDATE",k=key).mappings().first()
+        if not existing:
+            raise ValueError("Không tìm thấy tài khoản.")
+        # Chỉ xóa quyền đăng nhập; hồ sơ nguoi_dung giữ liên kết với chứng từ cũ.
+        run("DELETE FROM tai_khoan WHERE ma_tk=:k",k=key)
+        return dict(tab="users",role=existing.ma_vt)
     role=form.get("role")
     if role not in ("KH","PV","TN","QL"):
         raise ValueError("Vai trò không hợp lệ.")
@@ -327,12 +356,14 @@ def account(form,action):
         if not run("SELECT 1 FROM tai_khoan WHERE ma_tk=:k FOR UPDATE",k=key).first():
             raise ValueError("Không tìm thấy tài khoản.")
         run("UPDATE tai_khoan SET ma_vt=:r, hoat_dong=:a WHERE ma_tk=:k",k=key,r=role,a=int(status))
-    return dict(tab="users")
+    return dict(tab="users",role=role)
 
 
 @manager.post("/dashboard/<action>")
 def save(action):
     form=request.form
+    image_file=None
+    committed=False
     try:
         if action=="receive":
             dest=receive(form)
@@ -340,13 +371,16 @@ def save(action):
             dest=close_day(form)
         elif action=="fee":
             dest=change_fee(form)
-        elif action in ("add","edit","price","hide","show"):
-            dest=dish(form,action)
-        elif action in ("create","access"):
+        elif action in ("add","edit","hide","show"):
+            if action in ("add","edit"):
+                image_file=save_image(request.files.get("image"),required=action=="add")
+            dest=dish(form,action,image_file)
+        elif action in ("create","access","delete-account"):
             dest=account(form,action)
         else:
             return jsonify(error="Thao tác không tồn tại."),404
         db.session.commit()
+        committed=True
         return jsonify(url=url_for("manager.dashboard",**dest))
     except ValueError as exc:
         db.session.rollback()
@@ -354,3 +388,18 @@ def save(action):
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify(error="Chưa lưu được. Kiểm tra dữ liệu và trạng thái chốt kho rồi thử lại."),409
+    except OSError:
+        db.session.rollback()
+        current_app.logger.exception("Không lưu được ảnh món.")
+        return jsonify(error="Không lưu được hình ảnh. Vui lòng thử lại."),500
+    finally:
+        if image_file and not committed:
+            try:
+                discard_image(image_file)
+            except OSError:
+                current_app.logger.warning("Không dọn được ảnh món chưa lưu.")
+
+
+@manager.errorhandler(413)
+def too_large(exc):
+    return jsonify(error="Tệp tải lên quá lớn. Ảnh món phải tối đa 5 MB."),413

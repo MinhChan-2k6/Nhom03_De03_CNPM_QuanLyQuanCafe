@@ -5,7 +5,7 @@
 {% set submit = 'Đăng nhập' %}
 {% block title %}Đăng nhập · {{ shop.name }} Café{% endblock %}
 {% block fields %}
-  {{ field('phone','Số điện thoại','0901234567','tel',12,'tel') }}
+  {{ field('identifier','Số điện thoại','0901234567','username',80) }}
   {{ field('password','Mật khẩu','Nhập mật khẩu','current-password',128,'password') }}
 {% endblock %}
 {% block switch %}Chưa có tài khoản? <a href="{{ url_for('register_view') }}">Đăng ký ngay</a>{% endblock %}

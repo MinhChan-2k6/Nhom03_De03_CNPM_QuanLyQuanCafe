@@ -1,9 +1,9 @@
 {% extends 'layout/base.html' %}
 {% block title %}{{ tabs[tab] }} · Quản lý {{ shop.name }} Café{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css',v='dish-images1') }}">
 {% if tab in ['home','reports'] %}<script defer src="{{ url_for('static',filename='vendor/chart.umd.js') }}"></script>{% endif %}
-<script defer src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script defer src="{{ url_for('static',filename='js/dashboard.js',v='dish-images1') }}"></script>
 {% endblock %}
 {% block header %}
 <header><div class="wrap nav">

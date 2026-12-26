@@ -1,16 +1,20 @@
-<dialog id="cart" aria-labelledby="cartTitle">
+<dialog id="cart" aria-labelledby="cartTitle" data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-login-url="{{ url_for('login_view',checkout='online') }}">
   <div class="cart-head"><h2 id="cartTitle">Giỏ hàng</h2><button id="close" aria-label="Đóng giỏ hàng">×</button></div>
+  <div id="tracking" hidden></div>
   <div id="lines"></div>
   <div id="checkout" hidden>
     <fieldset><legend>Hình thức gọi món</legend>
       <label><input type="radio" name="mode" value="TAI_QUAN" checked> Tại quán</label>
       <label><input type="radio" name="mode" value="ONLINE"> Online</label>
     </fieldset>
+    <p id="onlineLogin" hidden>Đặt món online cần tài khoản. <a href="{{ url_for('login_view',checkout='online') }}">Đăng nhập để tiếp tục</a>; các món trong giỏ sẽ được giữ lại.</p>
+    <p>Khách tại quán có thể đặt món mà không cần đăng nhập.</p>
     <dl><div><dt>Tiền món</dt><dd id="sub"></dd></div>
     <div><dt id="rate"></dt><dd id="fee"></dd></div>
     <div><dt>Tổng dự kiến</dt><dd id="total"></dd></div></dl>
-    <p>Thanh toán tại quán sau khi nhân viên lập hóa đơn.</p>
+    <p>Phục vụ xác nhận món, sau đó thu ngân mở thanh toán VNPay trong giỏ hàng. Đơn tại quán có 2 phút chờ phục vụ duyệt.</p>
     <button id="send" class="primary">Gửi yêu cầu gọi món <svg><use href="#arrow"/></svg></button>
   </div>
   <p id="warning" role="alert"></p>
+  <details id="recentOrders" hidden><summary></summary><div></div></details>
 </dialog>

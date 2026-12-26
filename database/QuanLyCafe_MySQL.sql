@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS mon (
     don_vi VARCHAR(32) NOT NULL,
     don_gia BIGINT NOT NULL,
     dang_ban TINYINT NOT NULL DEFAULT 1,
+    hinh_anh VARCHAR(80) NULL,
     PRIMARY KEY (ma_mon),
     CHECK (CHAR_LENGTH(TRIM(ten_mon)) > 0),
     CHECK (CHAR_LENGTH(TRIM(don_vi)) > 0),
@@ -200,6 +201,21 @@ CREATE TABLE IF NOT EXISTS ton_kho_ngay (
     CHECK (tong_xuat >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
 
+CREATE TABLE IF NOT EXISTS xu_ly_don (
+    ma_yc BIGINT NOT NULL PRIMARY KEY,
+    chu_phien VARCHAR(64) NOT NULL,
+    tinh_trang VARCHAR(16) NOT NULL,
+    han_duyet DATETIME NULL,
+    tham_chieu VARCHAR(40) NULL UNIQUE,
+    ma_gd VARCHAR(40) NULL UNIQUE,
+    luc_tra DATETIME NULL,
+    da_huy_boi BIGINT NULL,
+    bat_dau DATETIME NULL,
+    ip VARCHAR(45) NULL,
+    CONSTRAINT fk_xld_yc FOREIGN KEY (ma_yc) REFERENCES yeu_cau_goi_mon(ma_yc),
+    CONSTRAINT fk_xld_nv FOREIGN KEY (da_huy_boi) REFERENCES nguoi_dung(ma_nd)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
 -- 2. Dữ liệu khởi tạo. Giữ nguyên phiên bản phí nếu đã có.
 INSERT INTO vai_tro (ma_vt,ten_vt) VALUES
  ('KH','Khách hàng'),('PV','Nhân viên phục vụ'),('TN','Thu ngân'),('QL','Quản lý')
@@ -329,17 +345,26 @@ BEGIN
  THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Ngày xuất đã chốt kho'; END IF;
 END$$
 
-CREATE TRIGGER IF NOT EXISTS chot_kho BEFORE INSERT ON ton_kho_ngay
+DROP TRIGGER IF EXISTS chot_kho$$
+CREATE TRIGGER chot_kho BEFORE INSERT ON ton_kho_ngay
 FOR EACH ROW
 BEGIN
  DECLARE v_ton BIGINT;
+ DECLARE v_prev DATE;
+ DECLARE v_start DECIMAL(30,0);
+ DECLARE v_after DECIMAL(30,0);
  SELECT ton_hien_tai INTO v_ton FROM nguyen_lieu WHERE ma_nl=NEW.ma_nl FOR UPDATE;
- IF EXISTS(SELECT 1 FROM ton_kho_ngay WHERE ma_nl=NEW.ma_nl AND ngay>=NEW.ngay)
- OR EXISTS(SELECT 1 FROM v_bien_dong WHERE ma_nl=NEW.ma_nl AND ngay>NEW.ngay)
- OR NEW.ton_dau<>COALESCE((SELECT ton_cuoi FROM ton_kho_ngay WHERE ma_nl=NEW.ma_nl ORDER BY ngay DESC LIMIT 1),NEW.ton_dau)
+ SELECT MAX(ngay) INTO v_prev FROM ton_kho_ngay WHERE ma_nl=NEW.ma_nl AND ngay<NEW.ngay;
+ SET v_start=COALESCE((SELECT ton_cuoi FROM ton_kho_ngay WHERE ma_nl=NEW.ma_nl AND ngay=v_prev),0)
+ + COALESCE((SELECT SUM(nhap-xuat) FROM v_bien_dong WHERE ma_nl=NEW.ma_nl
+   AND (v_prev IS NULL OR ngay>v_prev) AND ngay<NEW.ngay),0);
+ SELECT COALESCE(SUM(nhap-xuat),0) INTO v_after FROM v_bien_dong
+   WHERE ma_nl=NEW.ma_nl AND ngay>NEW.ngay;
+ IF NEW.ngay>DATE(UTC_TIMESTAMP()+INTERVAL 7 HOUR)
+ OR NEW.ton_dau<>v_start
  OR NEW.tong_nhap<>(SELECT COALESCE(SUM(nhap),0) FROM v_bien_dong WHERE ma_nl=NEW.ma_nl AND ngay=NEW.ngay)
  OR NEW.tong_xuat<>(SELECT COALESCE(SUM(xuat),0) FROM v_bien_dong WHERE ma_nl=NEW.ma_nl AND ngay=NEW.ngay)
- OR NEW.ton_dau+NEW.tong_nhap-NEW.tong_xuat<>v_ton
+ OR NEW.ton_dau+NEW.tong_nhap-NEW.tong_xuat<>v_ton-v_after
  THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Số liệu chốt kho không khớp hoặc ngày không hợp lệ'; END IF;
 END$$
 
@@ -393,11 +418,10 @@ DELIMITER ;
 -- Khi gửi thành công, cập nhật luc_gui. Khi thu tiền, cập nhật trạng thái,
 -- nguoi_xu_ly và luc_xu_ly cùng một lệnh. Không tự trừ kho lần nữa.
 
--- 6. Kết quả mong đợi trên schema mới: 15 bảng, 19 khóa ngoại, 7 view.
+-- 6. Kết quả mong đợi trên schema mới: 16 bảng, 21 khóa ngoại, 7 view.
 SELECT DATABASE() AS ten_csdl,
  (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE') AS so_bang,
  (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()) AS so_khoa_ngoai,
  (SELECT COUNT(*) FROM information_schema.views WHERE table_schema=DATABASE()) AS so_view,
  (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE()) AS so_trigger,
  (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_type='PROCEDURE') AS so_thu_tuc;
-
