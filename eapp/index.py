@@ -1,18 +1,33 @@
+import re
 import secrets
 
 import click
-from flask import jsonify, render_template, request, session
-from flask_login import current_user
+from flask import flash, redirect, url_for, jsonify, render_template, request, session
+from flask_login import current_user, login_user, logout_user
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from eapp import admin, app, dao, db, login, models, utils
 from eapp.menu import PRODUCTS, SHOP
+from eapp.service import service, seed_server
+
+from eapp.cashier import cashier, seed_cashier, seed_stock
+
+from eapp.manager import manager, seed_manager
+
+app.register_blueprint(manager)
+app.cli.add_command(seed_manager)
+app.register_blueprint(cashier)
+app.cli.add_command(seed_cashier)
+app.cli.add_command(seed_stock)
+app.register_blueprint(service)
+app.cli.add_command(seed_server)
 
 
 @login.user_loader
 def load_user(user_id):
-    # P03 sẽ lấy tài khoản từ DAO.
+    if user_id.isdecimal():
+        return dao.active_account(int(user_id))
     return None
 
 
@@ -32,19 +47,117 @@ def index():
     return render_template("index.html", shop=SHOP)
 
 
-@app.get("/login")
+def account_home():
+    home = {"KH": "customer_menu", "PV": "service.order", "TN": "cashier.desk", "QL": "manager.dashboard"}
+    return redirect(url_for(home.get(current_user.ma_vt, "index")))
+
+
+@app.get("/menu")
+def customer_menu():
+    if not current_user.is_authenticated:
+        return redirect(url_for("login_view"))
+    if current_user.ma_vt != "KH":
+        return redirect(url_for("index"))
+    session.setdefault("csrf", secrets.token_hex(24))
+    return render_template("menu.html", shop=SHOP)
+
+
+PHONE_PATTERN = r"(?:0|[+]84)[35789][0-9]{8}"
+PHONE_ERROR = "Nhập số di động Việt Nam, ví dụ 0901234567 hoặc +84901234567."
+
+
+def submitted_phone():
+    value = request.form.get("phone", "").strip()
+    if re.fullmatch(PHONE_PATTERN, value):
+        return "0" + value[-9:]
+    return None
+
+
+def auth_page(template, errors=None, status=200):
+    session.setdefault("csrf", secrets.token_hex(24))
+    return render_template(template, shop=SHOP, phone_pattern=PHONE_PATTERN, errors=errors or {}), status
+
+
+def valid_token():
+    expected = session.get("csrf")
+    return bool(expected) and secrets.compare_digest(
+        expected.encode(), request.form.get("csrf", "").encode())
+
+
+@app.route("/login", methods=["GET", "POST"])
 def login_view():
-    return render_template("login.html", shop=SHOP)
+    if current_user.is_authenticated:
+        return account_home()
+    if request.method == "GET":
+        return auth_page("login.html")
+    if not valid_token():
+        return auth_page("login.html", {"form": "Phiên đã hết hạn. Vui lòng thử lại."}, 403)
+    password = request.form.get("password", "")
+    phone = submitted_phone()
+    if not phone:
+        return auth_page("login.html", {"phone": PHONE_ERROR}, 400)
+    if not password or len(password) > 128:
+        return auth_page("login.html", {"form": "Vui lòng nhập mật khẩu."}, 400)
+    try:
+        account = dao.authenticate(phone, password)
+    except SQLAlchemyError:
+        db.session.rollback()
+        return auth_page("login.html", {"form": "Chưa thể đăng nhập. Vui lòng thử lại sau."}, 503)
+    if not account:
+        return auth_page("login.html", {"form": "Thông tin đăng nhập chưa đúng hoặc tài khoản đã bị khóa."}, 401)
+    cart = session.get("cart", {})
+    session.clear()
+    login_user(account)
+    session["cart"] = cart
+    session["csrf"] = secrets.token_hex(24)
+    return account_home()
 
 
-@app.get("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register_view():
-    return render_template("register.html", shop=SHOP)
+    if current_user.is_authenticated:
+        return account_home()
+    if request.method == "GET":
+        return auth_page("register.html")
+    if not valid_token():
+        return auth_page("register.html", {"form": "Phiên đã hết hạn. Vui lòng thử lại."}, 403)
+    name = request.form.get("name", "").strip()
+    phone = submitted_phone()
+    password = request.form.get("password", "")
+    errors = {}
+    if not 1 <= len(name) <= 150:
+        errors["name"] = "Nhập họ tên, tối đa 150 ký tự."
+    if not phone:
+        errors["phone"] = PHONE_ERROR
+    if not 8 <= len(password) <= 128 or not password.strip():
+        errors["password"] = "Mật khẩu cần từ 8 đến 128 ký tự và không được chỉ gồm khoảng trắng."
+    if password != request.form.get("confirm"):
+        errors["confirm"] = "Mật khẩu nhập lại chưa khớp."
+    if errors:
+        return auth_page("register.html", errors, 400)
+    try:
+        created = dao.register_customer(name, phone, password)
+    except SQLAlchemyError:
+        db.session.rollback()
+        return auth_page("register.html", {"form": "Chưa thể tạo tài khoản. Vui lòng thử lại sau."}, 503)
+    if not created:
+        return auth_page("register.html", {"phone": "Số điện thoại này đã được đăng ký."}, 409)
+    flash("Đăng ký thành công! Bạn có thể đăng nhập ngay.")
+    return redirect(url_for("login_view"))
+
+
+@app.post("/logout")
+def logout_view():
+    if not valid_token():
+        return "Phiên đã hết hạn. Hãy tải lại trang chủ.", 403
+    logout_user()
+    session.clear()
+    return redirect(url_for("index"))
 
 
 @app.after_request
 def private_data(response):
-    if request.path == "/" or request.path.startswith("/api/"):
+    if request.blueprint in ("cashier","manager") or request.path in ("/", "/order", "/menu", "/login", "/register", "/logout") or request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

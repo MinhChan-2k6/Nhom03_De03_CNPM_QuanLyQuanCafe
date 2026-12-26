@@ -1,15 +1,48 @@
+{% set ordering = request.endpoint == 'customer_menu' %}
+{% set customer = current_user.is_authenticated and current_user.ma_vt == 'KH' %}
 <header>
 <div class="wrap nav">
-<a class="brand" href="#top"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
+<a class="brand" href="{{ url_for('index') if ordering else '#top' }}"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
 <nav id="links">
-<a href="#top" class="active">Trang chủ</a><a href="#menu">Thực đơn</a>
-<a href="#about">Hỏi đáp</a><a href="#contact">Ghé quán</a>
+<a href="{{ url_for('index') if ordering else '#top' }}" {% if not ordering %}class="active"{% endif %}>Trang chủ</a>
+<a href="{{ url_for('customer_menu') if customer else '#menu' }}" {% if ordering %}class="active" aria-current="page"{% endif %}>Thực đơn</a>
+{% if not customer %}
+<a href="#about">Hỏi đáp</a>
+<a href="#contact">Liên hệ</a>
 <div class="account-links">
+  {% if current_user.is_authenticated %}
+  {% if current_user.ma_vt == "PV" %}<a href="{{ url_for('service.order') }}">Lập hóa đơn</a>{% endif %}
+  {% if current_user.ma_vt == "TN" %}<a href="{{ url_for('cashier.desk') }}">Thu ngân</a>{% endif %}
+  {% if current_user.ma_vt == "QL" %}<a href="{{ url_for('manager.dashboard') }}">Quản lý</a>{% endif %}
+  <span class="account-name" title="{{ current_user.nguoi_dung.ho_ten }}">{{ current_user.nguoi_dung.ho_ten }}</span>
+  <form action="{{ url_for('logout_view') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="register" type="submit">Đăng xuất</button>
+  </form>
+  {% else %}
   <a href="{{ url_for('login_view') }}">Đăng nhập</a>
   <a class="register" href="{{ url_for('register_view') }}">Đăng ký</a>
+  {% endif %}
 </div>
+{% endif %}
 </nav>
+<div class="nav-tools">
 <button class="primary bag" id="open"><svg><use href="#bag"/></svg><span>Giỏ hàng</span><b id="count">0</b></button>
+{% if customer %}
+{% set name = current_user.nguoi_dung.ho_ten %}
+<details class="profile">
+  <summary aria-label="Tài khoản của {{ name }}" title="Tài khoản">{{ name.split()[-1][:1]|upper }}</summary>
+  <div class="profile-body">
+    <strong>{{ name }}</strong>
+    <p>{{ current_user.nguoi_dung.dien_thoai }}</p>
+    <form action="{{ url_for('logout_view') }}" method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <button type="submit">Đăng xuất</button>
+    </form>
+  </div>
+</details>
+{% endif %}
+</div>
 <button id="toggle" aria-label="Điều hướng" aria-expanded="false" aria-controls="links"><svg><use href="#bars"/></svg></button>
 </div>
 </header>

@@ -1,0 +1,63 @@
+{% extends 'layout/base.html' %}
+{% block title %}Lập hóa đơn · {{ shop.name }} Café{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/order.css') }}">
+<script defer src="{{ url_for('static',filename='js/order.js') }}"></script>
+{% endblock %}
+{% block header %}
+<header><div class="wrap nav">
+<a class="brand" href="{{ url_for('index') }}"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
+<div class="staff"><strong>{{ current_user.nguoi_dung.ho_ten }}</strong>
+<form action="{{ url_for('logout_view') }}" method="post">
+<input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="outline">Đăng xuất</button>
+</form></div>
+</div></header>
+{% endblock %}
+{% block content %}
+<div class="wrap workspace">
+<div class="bar heading"><div><div class="eyebrow"><svg><use href="#sun"/></svg>Phục vụ</div>
+<h1>Hóa đơn gọi món</h1></div>
+<a class="outline" href="{{ url_for('service.order', yc=chosen.ma_yc if chosen else none) }}">↻ Làm mới</a></div>
+<p id="result" role="status" hidden></p>
+<div class="desk">
+<aside>
+<div class="bar"><h2>Yêu cầu chờ</h2><b class="badge">{{ queue|length }}</b></div>
+<div class="tickets">
+{% for r in queue %}
+<a href="{{ url_for('service.order',yc=r.ma_yc) }}" {% if r==chosen %}aria-current="page"{% endif %}>
+<div class="bar"><strong>#{{ r.ma_yc }}</strong><span>{{ 'Online' if r.hinh_thuc=='ONLINE' else 'Tại quán' }}</span></div>
+<div class="guest">{{ r.ho_ten or 'Khách vãng lai' }}</div>
+<small>{{ r.luc_tao.strftime('%H:%M · %d/%m/%Y') }}</small>
+{% if r.ma_hd %}<div>Chưa gửi · HĐ #{{ r.ma_hd }}</div>{% endif %}
+</a>
+{% else %}<p>Chưa có yêu cầu mới.</p>{% endfor %}
+</div>
+</aside>
+<section class="invoice">
+{% if chosen %}
+<div class="bar"><div><h2>{{ 'Hóa đơn #' ~ chosen.ma_hd if chosen.ma_hd else 'Yêu cầu #' ~ chosen.ma_yc }}</h2>
+<p>{{ 'Online' if chosen.hinh_thuc=='ONLINE' else 'Tại quán' }} · {{ chosen.ho_ten or 'Khách vãng lai' }}</p></div>
+{% if not chosen.ma_hd %}<button class="outline" id="add">＋ Thêm món</button>{% endif %}</div>
+{% if chosen.ma_hd %}<p>Hóa đơn đã lưu cho yêu cầu #{{ chosen.ma_yc }}. Hãy gửi lại cho thu ngân.</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>STT</th><th>Tên món</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th aria-label="Xóa"></th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="foot"><div><b id="limit"></b><p>Đơn vị tiền tệ · VNĐ</p></div>
+<div class="totals">
+<div class="bar">Tiền món <b id="subtotal"></b></div>
+<div class="bar"><span id="feeLabel"></span><b id="fee"></b></div>
+<div class="bar grand">Tổng thanh toán <strong id="total"></strong></div>
+<p id="error" role="alert"></p>
+<button id="submitBill" class="primary">{{ 'Gửi lại cho thu ngân' if chosen.ma_hd else 'Lập hóa đơn và gửi thu ngân' }}<svg><use href="#arrow"/></svg></button>
+</div></div>
+<script id="data" type="application/json">{{ dict(items=lines, menu=menu, rate=rate, saved=chosen.ma_hd, endpoint=url_for('service.resend',number=chosen.ma_hd) if chosen.ma_hd else url_for('service.issue',key=chosen.ma_yc))|tojson }}</script>
+<dialog id="picker" aria-labelledby="pickTitle"><div class="bar"><h2 id="pickTitle">Thêm món</h2><button id="dismiss" aria-label="Đóng">×</button></div>
+<label class="search"><svg><use href="#search"/></svg><input id="find" type="search" placeholder="Tìm tên món" aria-label="Tìm tên món"></label>
+<select id="category" aria-label="Nhóm món"><option value="">Tất cả nhóm món</option><option value="coffee">Cà phê</option><option value="tea">Trà & thức uống</option><option value="snack">Ăn nhẹ</option><option value="other">Khác</option></select>
+<div id="choices"></div><button id="nextPage" class="outline">Xem thêm món</button></dialog>
+{% else %}
+<div class="empty"><img src="{{ url_for('static',filename='img/hero.webp') }}" alt="">
+<h2>Đã xử lý hết yêu cầu</h2><p>Khi khách gửi món tại quán hoặc online, nhấn “Làm mới” để xem.</p></div>
+{% endif %}
+</section></div></div>
+{% endblock %}
+{% block footer %}{% endblock %}

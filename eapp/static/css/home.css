@@ -142,3 +142,66 @@ dialog{padding:18px}#lines img{width:55px;height:64px}#lines .row{gap:8px;font-s
 @media(max-width:760px){
   .account-links{border-left:none;border-top:1px solid var(--line);padding:14px 0 0;margin-top:8px}
 }
+
+/* Tài khoản */
+.account-name{max-width:108px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:600}
+.account-links form{margin:0}
+.account-links .register{white-space:nowrap}
+.account-top,.account-card{max-width:1080px}
+.account-top>a:last-child{font-weight:500;font-size:14px}
+.account-top span{font-size:20px;vertical-align:middle;margin-right:5px}
+.account-card{display:grid;grid-template-columns:47% 53%;background:white;border-radius:28px;overflow:hidden;border:1px solid var(--line);margin:1vh auto 5vh;box-shadow:0 14px 50px #45250908}
+.scene{position:relative;min-height:clamp(510px,64vh,660px)}
+.scene img,.scene div{position:absolute;inset:0;height:100%}
+.scene div{background:linear-gradient(transparent 39%,#141f17e6);color:white;font:600 clamp(32px,3.3vw,48px)/1.1 F;letter-spacing:-1px;padding:9%;display:flex;flex-direction:column;justify-content:flex-end}
+.scene em{color:#ffe0ab}
+.scene svg{width:36px;height:36px;margin-bottom:-16px}
+.panel{align-self:center;width:min(78%,402px);margin:auto;padding:38px 0}
+.panel h1{font:600 clamp(34px,3.4vw,46px)/1.12 F;letter-spacing:-1.5px;margin:0 0 8px}
+.panel form{margin-top:24px}
+.panel p,.panel label{font-size:14px}
+.panel label{font-weight:600;display:block;margin-bottom:6px}
+.panel small{font-size:13px;font-weight:400;color:#706d62}
+.field{margin-bottom:15px}
+.entry{position:relative}
+.entry input{padding:13px 44px 13px 15px;width:100%;border:1px solid #d9d5c9;border-radius:12px;line-height:1.4;font-size:15px}
+.entry input:focus{outline:3px solid #193f3419;border-color:var(--green)}
+.entry input[aria-invalid=true]{border-color:var(--rust)}
+.eye{position:absolute;right:0;top:0;height:100%;width:46px;display:grid;place-items:center;color:#58675e}
+.eye[aria-pressed=false] .slash{display:none}
+.panel .primary{width:100%;padding:15px;margin:22px 0 18px}
+.panel .switch{text-align:center}
+.switch a,.panel [role=alert]{color:var(--rust)}
+.switch a{font-weight:600}
+.panel [role=alert]{margin:6px 0;font-size:13px}
+.panel [role=status]{color:var(--green);background:#ecf5e9;padding:10px 14px;border-radius:12px;margin-top:14px}
+@media(min-width:761px) and (max-width:1150px){.account-name{max-width:68px}}
+@media(max-width:760px){
+  .scene{display:none}.account-card{display:block;max-width:480px;border-radius:20px}
+  .panel{width:88%;padding:28px 0}.entry input{font-size:16px}
+  .account-name{max-width:150px}.account-top{max-width:480px}
+}
+
+/* Thực đơn khách hàng */
+.nav-tools{display:flex;align-items:center;gap:16px}
+.profile{position:relative;border:0}
+.profile summary{display:grid;place-items:center;list-style:none;background:#f5e9d6;color:var(--rust);width:44px;height:44px;border-radius:50%;font:600 22px F;cursor:pointer}
+.profile summary::-webkit-details-marker{display:none}
+.profile[open] summary,.profile summary:hover{box-shadow:0 0 0 2px var(--rust)}
+.profile-body{position:absolute;right:0;top:calc(100% + 12px);width:min(255px,75vw);background:white;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 32px #193f3420;overflow-wrap:anywhere}
+.profile-body p{font-size:14px;margin-top:4px}
+.profile-body button{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;text-align:left;width:100%;color:var(--rust)}
+.customer-menu{border-top:1px solid var(--line)}
+.customer-menu #menu{padding-top:36px}
+.customer-menu .section-head{gap:20px;align-items:flex-end}
+.welcome{min-width:0;overflow-wrap:anywhere}
+.welcome h1{font-size:clamp(34px,3.6vw,50px);margin:10px 0 0;line-height:1.18}
+.customer-menu .search{margin-bottom:3px}
+@media(max-width:760px){
+  .nav-tools{margin-left:auto;gap:10px}
+  .profile summary{width:37px;height:37px;font-size:19px}
+  .customer-menu #menu{padding-top:24px}
+  .customer-menu .section-head{align-items:stretch;gap:16px}
+  .welcome h1{font-size:clamp(29px,7vw,36px)}
+}
+@media(max-width:370px){.nav .brand small{display:none}}

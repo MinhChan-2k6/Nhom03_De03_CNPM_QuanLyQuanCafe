@@ -168,7 +168,23 @@ function highlight() {
     const active = window.scrollY + innerHeight >= document.body.offsetHeight-4 ? "#contact" :
         $("#about").getBoundingClientRect().top <= 120 ? "#about" :
         $("#menu").getBoundingClientRect().top <= 120 ? "#menu" : "#top";
-    for (const a of nav.children) a.classList.toggle("active", a.hash === active);
+    for (const a of nav.children) a.classList.toggle("active", a.hash === active || (active === "#menu" && a.pathname === "/menu"));
 }
-window.addEventListener("scroll",highlight,{passive:true});
+if ($("#about")) window.addEventListener("scroll",highlight,{passive:true});
+const profile = $(".profile");
+if (profile) {
+    document.addEventListener("click", e => {
+        if (!profile.contains(e.target)) profile.open = false;
+        else {
+            nav.classList.remove("show");
+            $("#toggle").setAttribute("aria-expanded", "false");
+        }
+    });
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && profile.open) {
+            profile.open = false;
+            profile.querySelector("summary").focus();
+        }
+    });
+}
 load();

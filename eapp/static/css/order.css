@@ -1,0 +1,86 @@
+header{border-bottom:1px solid var(--line)}
+.nav{height:78px}
+.staff,.bar,.foot,.dish,.step,.choice{display:flex;align-items:center;gap:12px}
+.staff strong{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar,.foot{justify-content:space-between}
+.outline,.badge{border-radius:30px;padding:10px 16px;white-space:nowrap;font-size:14px;font-weight:600}
+.outline{border:1px solid var(--green)}
+.outline:hover,.choice:hover{background:#edf3ec}
+.badge{background:#f5e9d6;color:var(--rust);padding:5px 11px}
+.heading{margin:30px 0 24px}
+h1{margin:8px 0 0;font-size:clamp(32px,4vw,48px)}
+h2,dialog h2{font-size:26px;letter-spacing:-.7px}
+.desk{display:grid;grid-template-columns:clamp(230px,23%,300px) minmax(0,1fr);gap:24px;align-items:start;margin-bottom:42px}
+aside,.invoice{background:white;border:1px solid var(--line);border-radius:22px;padding:24px;min-width:0}
+aside{padding:19px}
+.tickets{display:grid;gap:10px;max-height:64vh;overflow:auto;margin-top:18px}
+.tickets a{padding:16px;border-radius:15px;border:1px solid var(--line);display:grid;gap:7px;min-width:0}
+.tickets a:hover{border-color:var(--green)}
+.tickets a[aria-current]{background:var(--green);color:white}
+.tickets a span{background:#f7ebd9;color:#863c1a;border-radius:30px;padding:4px 10px;font-size:12px;font-weight:600}
+.guest{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{opacity:.8}
+.invoice p{font-size:14px;overflow-wrap:anywhere}
+.invoice>.bar>div{min-width:0}
+.scroll{overflow:auto;margin:22px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
+th,td{padding:14px 8px}
+th{background:#f8f4ec;font-size:12px;color:#645d51;font-weight:600}
+th:first-child{border-radius:10px 0 0 10px}
+th:last-child{border-radius:0 10px 10px 0}
+td{border-bottom:1px solid var(--line)}
+td:nth-child(2){white-space:normal;min-width:152px;font-weight:600;overflow-wrap:anywhere}
+:is(td,th):is(:nth-child(5),:nth-child(6)){text-align:right}
+td:nth-child(6){font-weight:600}
+.dish img,.choice img{width:46px;height:46px;border-radius:12px;flex:none}
+.step{gap:0;border:1px solid var(--line);border-radius:20px;width:max-content}
+.step input{width:42px;text-align:center;appearance:textfield}
+.step input::-webkit-inner-spin-button{appearance:none}
+.step button,.remove,#dismiss{width:30px;height:32px;font-size:19px}
+.remove,#error{color:var(--rust)}
+.foot{align-items:flex-start}
+.foot>div:first-child{font-size:14px}
+.totals{width:min(100%,360px);display:grid;gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.grand{font-size:16px;font-weight:600;border-top:1px dashed var(--line);padding-top:15px}
+.grand strong{color:var(--rust);font-size:23px}
+#submitBill{padding:15px;width:100%}
+#submitBill:disabled{cursor:default}
+#error:empty{display:none}
+#result{background:#e8f3e7;color:var(--green);padding:12px 20px;margin-bottom:20px;border-radius:16px}
+#picker .search{margin:18px 0 10px}
+select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:white;padding:10px;width:100%;margin-bottom:15px}
+.choice{width:100%;text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.choice b{margin-left:auto;white-space:nowrap;color:var(--rust)}
+#nextPage{margin:15px auto}
+.empty{text-align:center;padding:24px 0}
+.empty img{width:140px;height:140px;border-radius:50%;margin:0 auto 20px}
+.empty p{margin-top:10px}
+@media(max-width:1100px){
+.desk{grid-template-columns:100%;gap:16px}
+.tickets{display:flex;overflow:auto}
+.tickets a{flex:0 0 205px}
+}
+@media(max-width:760px){
+.staff strong{display:none}
+.heading{margin:20px 0}
+h1{font-size:28px}
+h2{font-size:22px}
+.outline{padding:9px 12px;font-size:13px}
+aside,.invoice{padding:15px}
+.foot{flex-direction:column}
+.totals{width:100%}
+table,tbody{display:block;white-space:normal}
+thead{display:none}
+tr{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}
+td{padding:0;border:none}
+td:nth-child(2){grid-column:2/4;min-width:0}
+td:nth-child(3){grid-column:2;grid-row:2}
+td:nth-child(3):before{content:"Đơn vị: "}
+td:nth-child(4){grid-column:3/5;grid-row:2}
+td:nth-child(5){grid-column:1/3;text-align:left!important}
+td:nth-child(5):before{content:"Đơn giá: "}
+td:nth-child(6){grid-column:3/5}
+td:last-child{grid-column:4;grid-row:1}
+.scroll{margin:10px 0 16px}
+.dish img{width:36px;height:36px}
+}

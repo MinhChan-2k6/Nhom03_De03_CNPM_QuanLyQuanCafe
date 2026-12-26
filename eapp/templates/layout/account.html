@@ -1,0 +1,59 @@
+{% extends 'layout/base.html' %}
+{% macro field(key, label, hint, complete, length, kind='text', optional=false) %}
+<div class="field">
+  <label for="{{ key }}">{{ label }}{% if optional %} <small>(tùy chọn)</small>{% endif %}</label>
+  <div class="entry">
+    <input id="{{ key }}" name="{{ key }}" type="{{ kind }}" maxlength="{{ length }}"
+      placeholder="{{ hint }}" autocomplete="{{ complete }}" {% if not optional %}required{% endif %}
+      {% if kind != 'password' %}value="{{ request.form.get(key,'') }}"{% endif %}
+      {% if complete=='new-password' %}minlength="8"{% endif %}
+      {% if key=='phone' %}inputmode="tel" pattern="{{ phone_pattern }}" title="Ví dụ 0901234567 hoặc +84901234567"{% endif %}
+      {% if errors.get(key) %}aria-invalid="true" aria-describedby="error-{{ key }}"{% endif %}>
+    {% if kind=='password' %}
+    <button type="button" aria-label="Hiện mật khẩu" aria-controls="{{ key }}" aria-pressed="false" class="eye">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+    </button>
+    {% endif %}
+  </div>
+  {% if errors.get(key) %}<p id="error-{{ key }}" role="alert">{{ errors[key] }}</p>{% endif %}
+</div>
+{% endmacro %}
+{% block header %}
+<div class="wrap nav account-top">
+  <a class="brand" href="{{ url_for('index') }}"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
+  <a href="{{ url_for('index') }}"><span aria-hidden="true">←</span> Về trang chủ</a>
+</div>
+{% endblock %}
+{% block content %}
+<section class="account-card wrap">
+  <div class="scene">
+    <img src="{{ url_for('static', filename='img/' + picture + '.webp') }}" alt="">
+    <div><svg><use href="#sun"/></svg><br>Chậm một chút,<br><em>ghé {{ shop.name }} thôi.</em></div>
+  </div>
+  <div class="panel">
+    <h1>{{ heading }}</h1>
+    <p>{{ subtitle }}</p>
+    {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+    {% if errors.form %}<p role="alert">{{ errors.form }}</p>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      {% block fields %}{% endblock %}
+      <button class="primary" type="submit">{{ submit }} <svg><use href="#arrow"/></svg></button>
+    </form>
+    <p class="switch">{% block switch %}{% endblock %}</p>
+  </div>
+</section>
+<script>
+document.querySelectorAll(".eye").forEach(button => {
+  button.addEventListener("click", () => {
+    const input = document.getElementById(button.getAttribute("aria-controls"));
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-pressed", String(show));
+    button.setAttribute("aria-label", show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+  });
+});
+document.querySelector('[aria-invalid="true"]')?.focus();
+</script>
+{% endblock %}
+{% block footer %}{% endblock %}

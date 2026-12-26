@@ -1,0 +1,47 @@
+{% if tab=='reports' %}
+<form class="card controls">
+<input type="hidden" name="tab" value="reports">
+<label>Loại báo cáo<select name="mode" id="mode">
+{% for k,label in [('day','Doanh thu ngày'),('month','Doanh thu tháng'),('top','Tỷ lệ món bán chạy')] %}<option value="{{ k }}" {% if mode==k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+</select></label>
+<label>Kỳ báo cáo<input required name="period" id="period" type="{{ 'date' if mode=='day' else 'month' }}" value="{{ period }}" data-now="{{ today }}" max="{{ today if mode=='day' else (today|string)[:7] }}"></label>
+<button class="primary">Xem báo cáo</button></form>
+{% else %}
+<div class="metrics">
+<div><span>Doanh thu hôm nay</span><strong>{{ day_total|vnd }}</strong><small>{{ invoices|length }} hóa đơn đã thu</small></div>
+<div><span>Doanh thu tháng</span><strong>{{ revenue|vnd }}</strong><small>Tháng {{ month }}</small></div>
+<a href="?tab=stock"><span>Nguyên liệu sắp hết</span><strong>{{ low|length }} / {{ stock|length }}</strong><small>Xem tồn kho →</small></a>
+</div>
+{% endif %}
+{% if mode=='day' %}
+<section class="card"><h2>Doanh thu ngày {{ period[8:] }}/{{ period[5:7] }}/{{ period[:4] }}</h2><strong class="sum">{{ day_total|vnd }}</strong>
+<div class="scroll"><table><thead><tr><th>Hóa đơn</th><th>Giờ thanh toán</th><th>Tổng thu</th></tr></thead><tbody>
+{% for b in invoices %}<tr><td>#{{ b.ma_hd }}</td><td>{{ b.luc_xu_ly.strftime('%H:%M') }}</td><td>{{ b.tong_thanh_toan|vnd }}</td></tr>
+{% else %}<tr><td colspan="3">Chưa có hóa đơn đã thanh toán.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% else %}
+<div class="{{ 'pair' if tab=='home' else '' }}">
+{% if mode=='month' %}
+<section class="card"><h2>Doanh thu tháng {{ month }}</h2>
+{% if tab=='reports' %}<strong class="sum">{{ revenue|vnd }}</strong>{% endif %}
+<p>Theo ngày · VNĐ</p><div class="graph"><canvas id="sales" data-values='{{ daily|tojson }}' aria-label="Doanh thu theo ngày"></canvas></div>
+{% if tab=='reports' %}<div class="scroll"><table><tr><th>Ngày</th><th>Doanh thu</th></tr>
+{% for d in days %}<tr><td><a href="?tab=reports&mode=day&period={{ d.ngay }}">{{ d.ngay.strftime('%d/%m/%Y') }}</a></td><td>{{ d.doanh_thu|vnd }}</td></tr>
+{% else %}<tr><td colspan="2">Chưa có doanh thu trong tháng này.</td></tr>{% endfor %}</table></div>{% endif %}
+</section>
+{% endif %}
+{% if mode=='top' or tab=='home' %}
+<section class="card"><h2>Món bán chạy</h2><p>Tháng {{ month }} · Theo số lượng</p>
+{% if top %}
+<div class="donut"><canvas id="share" data-values='{{ top|tojson }}' aria-label="Tỷ trọng số lượng món"></canvas></div>
+{% for t in top if t.n==top[0].n %}<div class="line leader"><b>{{ t.name }}</b><strong>{{ t.share }}%</strong></div>{% endfor %}
+{% if tab=='reports' %}<div class="scroll"><table><tr><th>Món</th><th>Đã bán</th><th>Tỷ lệ</th></tr>{% for t in top %}<tr><td>{{ t.name }}</td><td>{{ t.n }}</td><td>{{ t.share }}%</td></tr>{% endfor %}</table></div>{% endif %}
+{% else %}<p class="empty">Chưa có món bán trong tháng này.</p>{% endif %}</section>
+{% endif %}
+</div>
+{% endif %}
+{% if tab=='home' %}
+<section class="card"><div class="line"><h2>Cảnh báo tồn kho</h2><a href="?tab=receive">Nhập hàng →</a></div>
+{% for s in low %}<div class="line alert"><b>{{ s.ten_nl }}</b><strong>{{ s.ton_hien_tai|qty }} {{ s.don_vi }}</strong></div>
+{% else %}<p>{{ 'Không có nguyên liệu nào dưới 5 đơn vị.' if stock else 'Kho trống. Lập phiếu nhập để bắt đầu.' }}</p>{% endfor %}</section>
+{% endif %}

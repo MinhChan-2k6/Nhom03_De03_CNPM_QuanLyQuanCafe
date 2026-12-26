@@ -4,6 +4,7 @@ from sqlalchemy import (BigInteger, CheckConstraint, Column, Computed, Date,
 from sqlalchemy.dialects.mysql import ENUM, TINYINT
 from sqlalchemy.orm import relationship
 
+from flask_login import UserMixin
 from eapp import app, db
 
 
@@ -34,7 +35,7 @@ class NguoiDung(db.Model):
     dien_thoai = Column(String(20))
 
 
-class TaiKhoan(db.Model):
+class TaiKhoan(UserMixin, db.Model):
     __tablename__ = "tai_khoan"
     __table_args__ = (
         Index("ix_tk_vt", "ma_vt"),
@@ -55,6 +56,14 @@ class TaiKhoan(db.Model):
 
     vai_tro = relationship("VaiTro", foreign_keys=[ma_vt])
     nguoi_dung = relationship("NguoiDung", foreign_keys=[ma_nd])
+
+
+    def get_id(self):
+        return str(self.ma_tk)
+
+    @property
+    def is_active(self):
+        return bool(self.hoat_dong)
 
 
 class Mon(db.Model):

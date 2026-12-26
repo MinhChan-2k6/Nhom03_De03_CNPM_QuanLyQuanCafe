@@ -1,0 +1,88 @@
+{% extends 'layout/base.html' %}
+{% block title %}Thu ngân · {{ shop.name }} Café{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/order.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/cashier.css') }}">
+<script defer src="{{ url_for('static',filename='js/cashier.js') }}"></script>
+{% endblock %}
+{% block header %}
+<header><div class="wrap nav">
+<a class="brand" href="{{ url_for('index') }}"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
+<div class="staff"><strong>{{ current_user.nguoi_dung.ho_ten }}</strong>
+<form action="{{ url_for('logout_view') }}" method="post">
+<input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="outline">Đăng xuất</button>
+</form></div></div></header>
+{% endblock %}
+{% block content %}
+<div class="wrap workspace">
+<div class="bar heading"><div><div class="eyebrow"><svg><use href="#sun"/></svg>Thu ngân</div>
+<h1>Thanh toán hóa đơn</h1></div>
+<a class="outline" href="{{ url_for('cashier.desk',state=state) }}">↻ Làm mới</a></div>
+<div class="tabs" aria-label="Trạng thái hóa đơn">
+{% for key,label in states.items() %}
+<a href="{{ url_for('cashier.desk',state=key) }}" {% if state==key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</div>
+{% for category,msg in get_flashed_messages(with_categories=true) %}
+<p class="alert {{ category }}" role="status">{{ msg }}</p>
+{% endfor %}
+<div class="desk">
+<aside>
+<div class="bar"><h2>Hóa đơn</h2><b class="badge">{{ bills|length }}</b></div>
+<div class="tickets">
+{% for row in bills %}
+<a href="{{ url_for('cashier.desk',state=state,id=row.ma_hd) }}" {% if bill and row.ma_hd==bill.ma_hd %}aria-current="page"{% endif %}>
+<div class="bar"><strong>#{{ row.ma_hd }}</strong><span>{{ 'Online' if row.hinh_thuc=='ONLINE' else 'Tại quán' }}</span></div>
+<div class="guest">{{ row.ho_ten or 'Khách vãng lai' }}</div>
+<strong>{{ row.tong_thanh_toan|vnd }}</strong>
+<small>{{ (row.luc_xu_ly or row.luc_gui).strftime('%H:%M · %d/%m/%Y') }}</small>
+</a>
+{% else %}<p>Danh sách trống.</p>{% endfor %}
+</div>
+</aside>
+<section class="invoice">
+{% if bill %}
+<div class="receipt-title"><strong>{{ shop.name }} Café</strong><div>Hóa đơn thanh toán</div></div>
+<div class="bar"><h2>Hóa đơn #{{ bill.ma_hd }}</h2><span class="status {{ state }}">{{ states[state] }}</span></div>
+<div class="details">
+<p>{{ bill.ho_ten or 'Khách vãng lai' }} · {{ 'Online' if bill.hinh_thuc=='ONLINE' else 'Tại quán' }} · Yêu cầu #{{ bill.ma_yc }}</p>
+<p>Phục vụ · {{ bill.phuc_vu }} · {{ bill.luc_lap.strftime('%H:%M %d/%m/%Y') }}</p>
+{% if bill.luc_xu_ly %}<p>Thu ngân · {{ bill.thu_ngan }} · {{ bill.luc_xu_ly.strftime('%H:%M %d/%m/%Y') }}</p>{% endif %}
+</div>
+<div class="scroll"><table><thead><tr><th>STT</th><th>Tên món</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+<tbody>{% for r in lines %}
+<tr><td>{{ r.stt }}</td><td><div class="dish">{% if r.image %}<img src="{{ r.image }}" alt="">{% endif %}{{ r.ten_mon }}</div></td>
+<td>{{ r.don_vi }}</td><td>{{ r.so_luong }}</td><td>{{ r.don_gia|vnd }}</td><td>{{ (r.so_luong*r.don_gia)|vnd }}</td></tr>
+{% endfor %}</tbody></table></div>
+<div class="foot"><div><b>{{ lines|length }} món</b><p>Đơn vị tiền tệ · VNĐ</p></div>
+<div class="totals">
+<div class="bar">Tiền món <b>{{ bill.tien_mon|vnd }}</b></div>
+<div class="bar">Phí phục vụ ({{ ('%g' % (bill.ty_le_bp/100))|replace('.', ',') }}%) <b>{{ bill.tien_phi|vnd }}</b></div>
+<div class="bar grand">Tổng thanh toán <strong>{{ bill.tong_thanh_toan|vnd }}</strong></div>
+{% if state=='CHO' %}
+<div class="actions">
+<button class="outline cancel" id="cancel">Hủy hóa đơn</button>
+<button class="primary" id="pay">Xác nhận đã thu tiền</button>
+</div>
+{% elif state=='DA_THU' %}
+<button class="primary" id="print">In hóa đơn <svg viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg></button>
+<p id="printMessage" role="status" hidden>Nếu chưa in được, hãy kiểm tra máy in rồi thử lại.</p>
+{% endif %}
+</div></div>
+{% if state=='CHO' %}
+<dialog id="confirm" aria-labelledby="question">
+<h2 id="question"></h2><p id="explain"></p>
+<form method="post" data-pay="{{ url_for('cashier.process',number=bill.ma_hd,action='pay') }}" data-cancel="{{ url_for('cashier.process',number=bill.ma_hd,action='cancel') }}">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<input type="hidden" name="total" value="{{ bill.tong_thanh_toan|int }}">
+<div class="actions"><button class="outline" type="button" id="back" autofocus>Quay lại</button>
+<button class="primary" id="accept" type="submit"></button></div>
+</form></dialog>
+{% endif %}
+{% else %}
+<div class="empty"><img src="{{ url_for('static',filename='img/hero.webp') }}" alt="">
+<h2>{{ 'Chọn hóa đơn để xem' if bills else 'Chưa có hóa đơn ' ~ states[state]|lower }}</h2>
+{% if state=='CHO' and not bills %}<p>Nhấn “Làm mới” khi nhân viên phục vụ gửi hóa đơn.</p>{% endif %}</div>
+{% endif %}
+</section></div></div>
+{% endblock %}
+{% block footer %}{% endblock %}

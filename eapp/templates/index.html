@@ -6,25 +6,10 @@
     <div class="eyebrow"><svg><use href="#sun"/></svg> Cà phê &amp; bánh ngọt</div>
     <h1>Chậm một chút,<br><em>ghé {{ shop.name }} thôi.</em></h1>
     <p>Một ly cà phê phin đậm đà, một chiếc bánh thơm bơ. Chọn món bạn thích, {{ shop.name }} pha ngay.</p>
-    <a class="primary" href="#menu">Đặt món ngay <svg><use href="#arrow"/></svg></a>
+    <a class="primary" href="{{ url_for('customer_menu') if current_user.is_authenticated and current_user.ma_vt == 'KH' else '#menu' }}">Đặt món ngay <svg><use href="#arrow"/></svg></a>
   </div>
 </section>
-<section class="wrap" id="menu">
-  <div class="section-head">
-    <h2>Thực đơn nhà {{ shop.name }}</h2>
-    <label class="search"><svg><use href="#search"/></svg><input type="search" id="query" aria-label="Tìm món" placeholder="Tìm món bạn thích…"></label>
-  </div>
-  <div class="filters" aria-label="Nhóm món">
-    {% for key,icon,name in [('all','grid','Tất cả'),('coffee','cup','Cà phê'),('tea','tea','Trà & thức uống'),('snack','cake','Ăn nhẹ'),('other','grid','Khác')] %}
-    <button data-group="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" {% if key=='other' %}hidden{% endif %}><svg><use href="#{{ icon }}"/></svg>{{ name }}</button>
-    {% endfor %}
-  </div>
-  <p id="preview" hidden>Thực đơn xem thử · Chưa thể gửi yêu cầu đến quán.</p>
-  <div id="notice" role="status">Đang tải thực đơn…</div>
-  <button class="primary" id="retry" hidden>Thử lại</button>
-  <div id="products"></div>
-  <button id="more" hidden>Xem thêm món ↓</button>
-</section>
+{% include 'layout/catalog.html' %}
 <section class="wrap" id="about" aria-labelledby="faq-title">
   <img src="{{ url_for('static', filename='img/space.webp') }}" loading="lazy" alt="Góc quán với bàn gỗ và ánh nắng bên khung cửa">
   <div>
@@ -37,7 +22,7 @@
     <details name="faq">
       <summary>Mình đặt trước rồi đến quán nhận món thế nào?</summary>
       <ol>
-        <li>Chọn món trong <a href="#menu">thực đơn</a>, mở giỏ hàng và kiểm tra số lượng.</li>
+        <li>Chọn món trong <a href="{{ url_for('customer_menu') if current_user.is_authenticated and current_user.ma_vt == 'KH' else '#menu' }}">thực đơn</a>, mở giỏ hàng và kiểm tra số lượng.</li>
         <li>Chọn <strong>Online</strong>, nhấn <strong>Gửi yêu cầu gọi món</strong> rồi lưu lại mã hiện trên màn hình.</li>
         <li>Khi đến quán, đưa mã cho nhân viên để đối chiếu món. Kiểm tra hóa đơn và thanh toán với thu ngân trước khi nhận món.</li>
       </ol>

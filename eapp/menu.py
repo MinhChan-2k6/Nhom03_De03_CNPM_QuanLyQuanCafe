@@ -1,6 +1,11 @@
 """Thông tin trình bày. Giá mẫu chỉ dùng cho lệnh seed-menu và bản xem thử."""
-SHOP = dict(name="Mơ", address="35 Nguyễn Đình Chiểu, Quận 3, TP. HCM",
-            hours="07:00 – 22:00", days="Thứ Hai đến Chủ nhật")
+SHOP = dict(
+    name="Mơ",
+    address="Dia Chi, TP HCM",
+    email="lienhe@gmail.com",
+    phone="0987654321",
+    hours=[("T2 – T6", "08:00 – 22:00"), ("T7 – CN", "09:00 – 23:00")],
+)
 
 # tên, đơn vị, giá mẫu, nhóm, mô tả, ảnh
 PRODUCTS = [
