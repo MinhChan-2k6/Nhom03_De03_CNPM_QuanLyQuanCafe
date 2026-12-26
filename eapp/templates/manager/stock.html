@@ -17,7 +17,7 @@
 <label>Số lượng<input name="quantity" type="number" min="0.001" step="0.001" required></label>
 <button type="button" class="remove" aria-label="Bỏ dòng">×</button></div></template>
 <div id="entries"></div>
-<div class="controls"><button id="addRow" type="button">＋ Thêm dòng</button><a href="?tab=stock">Hủy</a><button class="primary">Lưu phiếu</button></div>
+<div class="controls action-row"><button id="addRow" type="button">＋ Thêm dòng</button><a class="text-action" href="?tab=stock">Hủy</a><button class="primary">Lưu phiếu</button></div>
 </form>
 {% if tickets %}
 <section class="card"><h2>Phiếu đã lưu</h2>
@@ -31,7 +31,7 @@
 <form class="controls"><input type="hidden" name="tab" value="close"><label>Ngày đối chiếu<input name="day" type="date" max="{{ today }}" value="{{ day }}" required></label><button>Đối chiếu</button></form>
 <h2>{{ 'Đã chốt kho' if saved else 'Đối chiếu kho' }} · {{ day.strftime('%d/%m/%Y') }}</h2>
 <p>Tồn cuối = Tồn đầu + Nhập − Xuất. Cảnh báo khi tồn dưới 5 đơn vị.</p>
-<div class="scroll"><table><tr><th>Nguyên liệu</th><th>Đơn vị</th><th>Đầu ngày</th><th>Nhập</th><th>Xuất</th><th>Cuối ngày</th>{% if not saved %}<th>Thực tế</th>{% endif %}<th>Kiểm tra</th></tr>
+<div class="scroll"><table><tr><th>Nguyên liệu</th><th>Đơn vị</th><th>Đầu ngày</th><th>Nhập</th><th>Xuất</th><th>Cuối ngày</th>{% if not saved %}<th>Đối chiếu cuối ngày</th>{% endif %}<th>Kiểm tra</th></tr>
 {% for r in balances %}<tr><td>{{ r.ten_nl }}</td><td>{{ r.don_vi }}</td><td>{{ r.opening|qty }}</td><td>{{ r.incoming|qty }}</td><td>{{ r.outgoing|qty }}</td><td>{{ r.closing|qty }}</td>
 {% if not saved %}<td>{{ r.ton_hien_tai|qty }}</td>{% endif %}
 <td>{% if r.reason %}<b class="warn">{{ r.reason }}</b>{% elif r.closing<5000 %}<b class="warn">Sắp hết</b>{% else %}Khớp{% endif %}</td></tr>

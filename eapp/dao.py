@@ -21,7 +21,7 @@ def catalog(lock_ids=None):
     rate = db.session.scalar(select(QuyDinhPhi.ty_le_bp)
                              .where(QuyDinhPhi.hieu_luc_tu <= local_time())
                              .order_by(QuyDinhPhi.hieu_luc_tu.desc()).limit(1))
-    return [product(m.ma_mon, m.ten_mon, m.don_vi, m.don_gia) for m in rows], rate
+    return [product(m.ma_mon, m.ten_mon, m.don_vi, m.don_gia, m.hinh_anh) for m in rows], rate
 
 
 def seed_menu():
@@ -33,11 +33,14 @@ def seed_menu():
     return True
 
 
-def save_request(mode, lines, customer=None):
+def save_request(mode, lines, customer, owner):
     order = YeuCauGoiMon(hinh_thuc=mode, luc_tao=local_time(), ma_khach=customer)
     db.session.add(order)
     db.session.flush()
     number = order.ma_yc
+    from eapp.models import XuLyDon
+    deadline = order.luc_tao + timedelta(seconds=120) if mode=="TAI_QUAN" else None
+    db.session.add(XuLyDon(ma_yc=number,chu_phien=owner,tinh_trang="WAIT",han_duyet=deadline))
     for i, line in enumerate(lines, 1):
         db.session.add(ChiTietYeuCau(ma_yc=number, stt=i, ma_mon=line["id"],
                                      so_luong=line["quantity"]))
@@ -62,14 +65,45 @@ def active_account(account_id):
     return account if account and account.is_active else None
 
 
-def authenticate(phone, password):
-    matches = accounts_by_phone(phone)
-    if len(matches) != 1:
-        return None
-    account = matches[0]
+def authenticate(identifier, password):
+    if identifier == "admin":
+        # Tài khoản tên admin chỉ được đăng nhập khi vẫn có vai trò quản lý.
+        account = db.session.scalar(select(TaiKhoan).where(
+            TaiKhoan.ten_dang_nhap == "admin", TaiKhoan.ma_vt == "QL"))
+    else:
+        matches = accounts_by_phone(identifier)
+        if len(matches) != 1:
+            return None
+        account = matches[0]
     if account and account.is_active and check_password_hash(account.mat_khau_bam, password):
         return account
     return None
+
+
+def create_admin(password):
+    """Tạo quản lý bằng CLI cục bộ, không tự tạo hoặc ghi đè tài khoản."""
+    if not 1 <= len(password) <= 128 or not password.strip():
+        raise ValueError("Mật khẩu không hợp lệ.")
+    existing = db.session.scalar(select(TaiKhoan).where(
+        TaiKhoan.ten_dang_nhap == "admin"))
+    if existing:
+        if (existing.ma_vt == "QL" and existing.is_active
+                and check_password_hash(existing.mat_khau_bam, password)):
+            return False
+        raise ValueError("Tên admin đã tồn tại. Không tự đổi vai trò, mật khẩu hoặc trạng thái.")
+    try:
+        db.session.add(TaiKhoan(
+            nguoi_dung=NguoiDung(ho_ten="Quản lý (admin)"),
+            ten_dang_nhap="admin", mat_khau_bam=generate_password_hash(password),
+            ma_vt="QL", hoat_dong=1))
+        db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise ValueError("Không tạo được admin. Kiểm tra trùng tên hoặc vai trò QL.") from exc
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return True
 
 
 def register_customer(name, phone, password):

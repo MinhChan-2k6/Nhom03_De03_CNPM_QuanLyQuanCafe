@@ -6,6 +6,7 @@ if (dialog) {
     const invoice = document.querySelector(".invoice h2").textContent;
     const total = document.querySelector(".grand strong").textContent;
     for (const action of ["pay","cancel"]) {
+        if (!document.getElementById(action)) continue;
         document.getElementById(action).onclick = () => {
             const pay = action === "pay";
             form.action = form.dataset[action];
@@ -15,6 +16,11 @@ if (dialog) {
                      : ". Sau khi hủy, hóa đơn này sẽ không thể thanh toán.");
             accept.textContent = pay ? "Đã nhận đủ tiền" : "Xác nhận hủy";
             accept.classList.toggle("danger", !pay);
+            if (pay && document.getElementById("pay").dataset.vnp==="1") {
+                document.getElementById("question").textContent="Đối soát VNPay";
+                document.getElementById("explain").textContent=invoice+" · "+total+" đã thanh toán. Xác nhận để ghi doanh thu và trừ kho. Không thu thêm tiền.";
+                accept.textContent="Hoàn tất đối soát";
+            }
             dialog.showModal();
         };
     }

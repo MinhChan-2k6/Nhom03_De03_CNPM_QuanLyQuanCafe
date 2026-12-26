@@ -130,20 +130,25 @@ def desk():
         state = "CHO"
     order = "h.luc_gui, h.ma_hd" if state == "CHO" else "h.luc_xu_ly DESC, h.ma_hd DESC"
     bills = sql("""
-        SELECT h.*, y.hinh_thuc, n.ho_ten, p.ho_ten AS phuc_vu, t.ho_ten AS thu_ngan
+        SELECT h.*, x.ma_gd, x.tham_chieu,
+               CASE WHEN x.tinh_trang='WAIT' AND h.luc_gui IS NOT NULL THEN 'DESK'
+                    WHEN x.tinh_trang='READY' AND h.luc_gui IS NULL THEN 'DESK'
+                    ELSE x.tinh_trang END AS phase, y.hinh_thuc, n.ho_ten, p.ho_ten AS phuc_vu, t.ho_ten AS thu_ngan
         FROM v_hoa_don h JOIN yeu_cau_goi_mon y USING(ma_yc)
+        LEFT JOIN xu_ly_don x ON x.ma_yc=h.ma_yc
         LEFT JOIN nguoi_dung n ON n.ma_nd=y.ma_khach
         JOIN nguoi_dung p ON p.ma_nd=h.nguoi_lap
         LEFT JOIN nguoi_dung t ON t.ma_nd=h.nguoi_xu_ly
-        WHERE h.trang_thai=:s AND h.luc_gui IS NOT NULL ORDER BY """ + order, s=state).mappings().all()
+        WHERE h.trang_thai=:s AND (h.luc_gui IS NOT NULL
+             OR (h.trang_thai='CHO' AND x.tinh_trang IN ('READY','PAYING'))) ORDER BY """ + order, s=state).mappings().all()
     key = request.args.get("id", type=int)
     bill = next((b for b in bills if b.ma_hd == key), None) if "id" in request.args else (bills[0] if bills else None)
     if "id" in request.args and not bill:
         flash("Không tìm thấy hóa đơn trong danh sách này. Hãy kiểm tra lại.", "error")
     lines = []
     if bill:
-        for row in sql("SELECT * FROM ct_hoa_don WHERE ma_hd=:id ORDER BY stt",id=bill.ma_hd).mappings():
-            product = utils.product(row.ma_mon,row.ten_mon,row.don_vi,row.don_gia)
+        for row in sql("SELECT c.*,m.hinh_anh FROM ct_hoa_don c JOIN mon m ON m.ma_mon=c.ma_mon WHERE ma_hd=:id ORDER BY stt",id=bill.ma_hd).mappings():
+            product = utils.product(row.ma_mon,row.ten_mon,row.don_vi,row.don_gia,row.hinh_anh)
             lines.append(dict(row, image=product["image"]))
     return render_template("cashier.html", shop=SHOP, states=STATES, state=state,
                            bills=bills, bill=bill, lines=lines)
@@ -151,23 +156,61 @@ def desk():
 
 @cashier.post("/cashier/<int:number>/<action>")
 def process(number, action):
-    if action not in ("pay","cancel") or number >= 2**63:
+    if action not in ("pay","cancel","open","check") or number >= 2**63:
         return "Thao tác không hợp lệ.", 400
+    if action=="check":
+        from eapp.vnpay import reconcile
+        from eapp.models import XuLyDon
+        key=sql("SELECT ma_yc FROM hoa_don WHERE ma_hd=:n AND trang_thai='CHO'",n=number).scalar()
+        flow=db.session.get(XuLyDon,key) if key else None
+        if flow and flow.tinh_trang=="PAYING":
+            result=reconcile(flow)
+            if result["status"]=="PAYING":
+                flash("Chưa có xác nhận VNPay · "+result["code"]+". Không thu thêm tiền.", "error")
+        return redirect(url_for("cashier.desk", id=number), code=303)
     target = "DA_THU" if action == "pay" else "DA_HUY"
     try:
-        bill = sql("""SELECT trang_thai,luc_gui FROM hoa_don
-                      WHERE ma_hd=:n FOR UPDATE""", n=number).mappings().first()
-        if not bill or not bill.luc_gui:
-            raise ValueError("Không tìm thấy hóa đơn đã gửi. Vui lòng kiểm tra lại.")
-        if bill.trang_thai != "CHO":
-            raise ValueError("Hóa đơn đã xử lý. Không thể thanh toán hoặc hủy lần nữa.")
-        total = sql("SELECT tong_thanh_toan FROM v_cho WHERE ma_hd=:n", n=number).scalar()
-        if total is None or request.form.get("total",type=int) != total:
-            raise ValueError("Số tiền đã thay đổi. Vui lòng kiểm tra lại hóa đơn.")
+        key=sql("SELECT ma_yc FROM hoa_don WHERE ma_hd=:n",n=number).scalar()
+        if not key:
+            raise ValueError("Không tìm thấy hóa đơn.")
+        # Khóa theo cùng thứ tự với API tạo giao dịch và IPN.
+        flow=sql("SELECT tinh_trang,ma_gd FROM xu_ly_don WHERE ma_yc=:k FOR UPDATE",k=key).first()
+        bill=sql("SELECT trang_thai,luc_gui,luc_lap FROM hoa_don WHERE ma_hd=:n FOR UPDATE",n=number).first()
+        if not bill or bill.trang_thai!="CHO":
+            raise ValueError("Hóa đơn đã được xử lý.")
+        phase=flow.tinh_trang if flow else None
+        legacy=not bill.luc_gui and phase=="READY"
+        if not bill.luc_gui and not legacy:
+            raise ValueError("Hóa đơn chưa được gửi hoặc đang giao dịch.")
+        total=sql("SELECT tong_thanh_toan FROM v_hoa_don WHERE ma_hd=:n",n=number).scalar()
+        if total is None or request.form.get("total",type=int)!=total:
+            raise ValueError("Vui lòng kiểm tra lại tổng tiền.")
+        sent=bill.luc_gui or max(bill.luc_lap,dao.local_time())
+        if legacy:
+            phase="DESK"
+            sql("UPDATE hoa_don SET luc_gui=:d WHERE ma_hd=:n",d=sent,n=number)
+        if phase=="WAIT" and bill.luc_gui:  # Đơn online từ bản cũ
+            phase="DESK"
+        if action=="open":
+            if phase!="DESK" or flow.ma_gd:
+                raise ValueError("Hóa đơn không còn chờ mở thanh toán.")
+            if sql("SELECT 1 FROM ton_kho_ngay WHERE ngay=:d LIMIT 1 FOR UPDATE",d=dao.local_time().date()).first():
+                raise ValueError("Kho hôm nay đã chốt.")
+            sql("UPDATE xu_ly_don SET tinh_trang='READY' WHERE ma_yc=:k",k=key)
+            db.session.commit()
+            flash(f"Đã mở thanh toán VNPay cho hóa đơn #{number}.", "success")
+            return redirect(url_for("cashier.desk", id=number), code=303)
+        if action=="cancel":
+            if phase not in (None,"WAIT","DESK","READY") or (flow and flow.ma_gd):
+                raise ValueError("Không thể hủy giao dịch đang xử lý hoặc đã trả tiền.")
+            if flow:
+                sql("UPDATE xu_ly_don SET tinh_trang='CANCEL',da_huy_boi=:u WHERE ma_yc=:k",u=current_user.ma_nd,k=key)
+        elif phase is not None and not (phase=="PAID" and flow.ma_gd):
+            raise ValueError("VNPay chưa xác nhận thanh toán.")
         # Trigger thu_tien và xuat_kho cùng chạy trong giao dịch này.
         sql("""UPDATE hoa_don SET trang_thai=:s, nguoi_xu_ly=:u, luc_xu_ly=:d
                WHERE ma_hd=:n AND trang_thai='CHO'""", s=target, u=current_user.ma_nd,
-            d=max(dao.local_time(),bill.luc_gui), n=number)
+            d=max(dao.local_time(),sent), n=number)
         if action == "pay":
             shortage = sql("""SELECT n.ten_nl FROM ct_xuat x JOIN nguyen_lieu n USING(ma_nl)
                               WHERE x.ma_hd=:n AND n.ton_hien_tai<0 FOR UPDATE""",n=number).scalars().all()

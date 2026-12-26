@@ -10,7 +10,7 @@ if (notice) {
 }
 if (byId("data")) setup(JSON.parse(byId("data").textContent));
 
-function setup({items, menu, rate, saved, endpoint}) {
+function setup({key,items, menu, rate, saved, endpoint}) {
     const submit = byId("submitBill"), picker = byId("picker");
     const active = new Set(menu.map(m => m.id));
     let total, busy = false, limit = 8, dirty = false;
@@ -122,6 +122,7 @@ function setup({items, menu, rate, saved, endpoint}) {
         byId("find").oninput = byId("category").onchange = () => {limit=8; choices();};
         byId("nextPage").onclick = () => {limit+=8; choices();};
     }
+    byId("reloadOrder").onclick=()=>{dirty=false;};
     submit.onclick = async () => {
         if (busy || !confirm(saved ? "Gửi lại hóa đơn #"+saved+" cho thu ngân?" :
             "Xác nhận lập hóa đơn "+money(total)+" và gửi cho thu ngân?")) return;
@@ -130,15 +131,19 @@ function setup({items, menu, rate, saved, endpoint}) {
         try {
             const res = await fetch(endpoint,{method:"POST",headers:{
                 "Content-Type":"application/json","X-CSRF-Token":document.querySelector('meta[name="csrf"]').content
-            },body:JSON.stringify(saved ? {} : {items:items.map(({id,quantity,price})=>({id,quantity,price})),total,rate})});
+            },body:JSON.stringify(saved ? {} : {items:items.map(({id,name,unit,quantity,price})=>({id,name,unit,quantity,price})),total,rate})});
             const data = await res.json();
             if (!res.ok) {
+                if (res.status===409) {
+                    byId("reloadOrder").hidden=false;
+                    submit.hidden=true;
+                }
                 if (data.saved) {dirty=false; submit.disabled=true;}
                 byId("error").textContent = data.error;
                 return;
             }
             dirty = false;
-            sessionStorage.setItem("invoiceNotice","Đã gửi hóa đơn #"+data.id+" cho thu ngân · Chờ thanh toán");
+            sessionStorage.setItem("invoiceNotice","Đã gửi hóa đơn #"+data.id+" cho thu ngân.");
             location.replace("/order");
         } catch {
             byId("error").textContent = "Chưa xác nhận được kết quả. Hãy tải lại để kiểm tra trước khi gửi lại.";
@@ -149,3 +154,13 @@ function setup({items, menu, rate, saved, endpoint}) {
     };
     render();
 }
+
+setInterval(()=>document.querySelectorAll("[data-left]").forEach(node=>{
+    if(!node.dataset.until)node.dataset.until=Date.now()+Number(node.dataset.left)*1000;
+    const until=Number(node.dataset.until);
+    const tick=()=>{
+        const s=Math.max(0,Math.ceil((until-Date.now())/1000));
+        node.textContent=s?"Còn "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+" để duyệt":"Đã hết hạn";
+    };
+    tick();
+}),500);

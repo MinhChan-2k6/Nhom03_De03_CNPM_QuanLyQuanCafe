@@ -24,6 +24,7 @@ app.config.update(
     ),
     SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    MAX_CONTENT_LENGTH=6*1024*1024,
 )
 db = SQLAlchemy(app)
 login = LoginManager(app)

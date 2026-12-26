@@ -81,6 +81,7 @@ class Mon(db.Model):
     don_vi = Column(String(32), nullable=False)
     don_gia = Column(BigInteger, nullable=False)
     dang_ban = Column(TINYINT, nullable=False, server_default=text("1"))
+    hinh_anh = Column(String(80))
 
 
 class NguyenLieu(db.Model):
@@ -280,6 +281,21 @@ class TonKhoNgay(db.Model):
     nguyen_lieu = relationship("NguyenLieu", foreign_keys=[ma_nl])
 
  
+class XuLyDon(db.Model):
+    __tablename__ = "xu_ly_don"
+    __table_args__ = OPTIONS
+    ma_yc = Column(BigInteger, ForeignKey("yeu_cau_goi_mon.ma_yc", name="fk_xld_yc"),primary_key=True,autoincrement=False)
+    chu_phien = Column(String(64),nullable=False)
+    tinh_trang = Column(String(16),nullable=False)
+    han_duyet = Column(DateTime)
+    tham_chieu = Column(String(40),unique=True)
+    ma_gd = Column(String(40),unique=True)
+    luc_tra = Column(DateTime)
+    da_huy_boi = Column(BigInteger,ForeignKey("nguoi_dung.ma_nd",name="fk_xld_nv"))
+    bat_dau = Column(DateTime)
+    ip = Column(String(45))
+
+
 if __name__ == "__main__":
     from eapp.database import initialize
     with app.app_context():

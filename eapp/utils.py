@@ -8,7 +8,7 @@ def normalized(value):
     return "".join(c for c in text if not unicodedata.combining(c))
 
 
-def product(key, name, unit, price):
+def product(key, name, unit, price, image_file=None):
     title = normalized(name).replace("ca phe", "cafe")
     category, detail, photo = "other", unit, 0
     for label, _, _, group, description, number in PRODUCTS:
@@ -20,8 +20,10 @@ def product(key, name, unit, price):
             category = "coffee" if "cafe" in title else "tea"
         elif title.startswith("banh") or normalized(unit) in ("cai", "lat", "mieng"):
             category = "snack"
+    image=(url_for("static",filename="uploads/dishes/"+image_file) if image_file
+           else url_for("static",filename=f"img/{photo}.webp") if photo else None)
     return dict(id=key, name=name, unit=unit, price=price, category=category,
-                description=detail, image=url_for("static", filename=f"img/{photo}.webp") if photo else None)
+                description=detail, image=image)
 
 
 def summary(items, quantities, rate):
