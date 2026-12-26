@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf" content="{{ session.csrf }}">
+  <meta name="application-name" content="Quản lý quán cafe">
+  <title>{% block title %}{{ shop.name }} Café · Cà phê và bánh{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+  {% if request.endpoint == "index" %}
+  <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% endif %}
+</head>
+<body id="top">
+{% include 'layout/icons.html' %}
+{% block header %}{% include 'layout/header.html' %}{% endblock %}
+<main>{% block content %}{% endblock %}</main>
+{% block footer %}{% include 'layout/footer.html' %}{% endblock %}
+</body>
+</html>

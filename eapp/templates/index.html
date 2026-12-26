@@ -1,0 +1,69 @@
+{% extends 'layout/base.html' %}
+{% block content %}
+<section class="hero wrap">
+  <div class="hero-img"><img src="/static/img/hero.webp" alt="Cà phê sữa đá pha phin dưới nắng mai"></div>
+  <div class="intro">
+    <div class="eyebrow"><svg><use href="#sun"/></svg> Cà phê &amp; bánh ngọt</div>
+    <h1>Chậm một chút,<br><em>ghé {{ shop.name }} thôi.</em></h1>
+    <p>Một ly cà phê phin đậm đà, một chiếc bánh thơm bơ. Chọn món bạn thích, {{ shop.name }} pha ngay.</p>
+    <a class="primary" href="#menu">Đặt món ngay <svg><use href="#arrow"/></svg></a>
+  </div>
+</section>
+<section class="wrap" id="menu">
+  <div class="section-head">
+    <h2>Thực đơn nhà {{ shop.name }}</h2>
+    <label class="search"><svg><use href="#search"/></svg><input type="search" id="query" aria-label="Tìm món" placeholder="Tìm món bạn thích…"></label>
+  </div>
+  <div class="filters" aria-label="Nhóm món">
+    {% for key,icon,name in [('all','grid','Tất cả'),('coffee','cup','Cà phê'),('tea','tea','Trà & thức uống'),('snack','cake','Ăn nhẹ'),('other','grid','Khác')] %}
+    <button data-group="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" {% if key=='other' %}hidden{% endif %}><svg><use href="#{{ icon }}"/></svg>{{ name }}</button>
+    {% endfor %}
+  </div>
+  <p id="preview" hidden>Thực đơn xem thử · Chưa thể gửi yêu cầu đến quán.</p>
+  <div id="notice" role="status">Đang tải thực đơn…</div>
+  <button class="primary" id="retry" hidden>Thử lại</button>
+  <div id="products"></div>
+  <button id="more" hidden>Xem thêm món ↓</button>
+</section>
+<section class="wrap" id="about" aria-labelledby="faq-title">
+  <img src="{{ url_for('static', filename='img/space.webp') }}" loading="lazy" alt="Góc quán với bàn gỗ và ánh nắng bên khung cửa">
+  <div>
+    <div class="eyebrow">Hỏi đáp cùng {{ shop.name }} Café</div>
+    <h2 id="faq-title">Câu hỏi thường gặp</h2>
+    <details name="faq" open>
+      <summary>Đặt món online có cần thanh toán trước không?</summary>
+      <p>Không. {{ shop.name }} hiện nhận đặt món trước trên website và thu tiền tại quán. Bạn chọn “Online” để gửi yêu cầu trước khi đến. Website chưa hỗ trợ thanh toán trực tuyến.</p>
+    </details>
+    <details name="faq">
+      <summary>Mình đặt trước rồi đến quán nhận món thế nào?</summary>
+      <ol>
+        <li>Chọn món trong <a href="#menu">thực đơn</a>, mở giỏ hàng và kiểm tra số lượng.</li>
+        <li>Chọn <strong>Online</strong>, nhấn <strong>Gửi yêu cầu gọi món</strong> rồi lưu lại mã hiện trên màn hình.</li>
+        <li>Khi đến quán, đưa mã cho nhân viên để đối chiếu món. Kiểm tra hóa đơn và thanh toán với thu ngân trước khi nhận món.</li>
+      </ol>
+    </details>
+    <details name="faq">
+      <summary>Gọi món và thanh toán tại quán thế nào?</summary>
+      <ol>
+        <li>Thêm món vào giỏ, chọn <strong>Tại quán</strong> và nhấn <strong>Gửi yêu cầu gọi món</strong>.</li>
+        <li>Đọc mã yêu cầu cho nhân viên để kiểm tra món và lập hóa đơn.</li>
+        <li>Kiểm tra số lượng, phí phục vụ và tổng tiền. Thanh toán tại quầy và báo thu ngân nếu bạn cần in hóa đơn.</li>
+      </ol>
+    </details>
+    <details name="faq">
+      <summary>Tổng tiền trong giỏ đã gồm phí phục vụ chưa?</summary>
+      <p>Đã gồm phí phục vụ. Giỏ hàng hiển thị riêng tiền món, tỷ lệ phí và số tiền phí. Ví dụ, nếu tiền món là 80.000 ₫ và phí là 5%, tổng dự kiến là 84.000 ₫. Bạn thanh toán theo hóa đơn nhân viên lập.</p>
+    </details>
+    <details name="faq">
+      <summary>Mình có thể đổi món sau khi gửi yêu cầu không?</summary>
+      <p>Trước khi gửi, bạn có thể tăng, giảm số lượng hoặc xóa món trong giỏ. Nếu đã gửi, hãy đưa mã yêu cầu cho nhân viên và báo món cần đổi trước khi nhân viên lập hóa đơn.</p>
+    </details>
+    <details name="faq">
+      <summary>Mỗi lần mình được chọn bao nhiêu món?</summary>
+      <p>Bạn có thể chọn tối đa 10 món khác nhau trong một yêu cầu. Ví dụ, hai ly cà phê sữa đá và một chiếc bánh sừng bò được tính là hai món khác nhau.</p>
+    </details>
+  </div>
+</section>
+{% include 'cart.html' %}
+<div role="status" id="toast" hidden></div>
+{% endblock %}

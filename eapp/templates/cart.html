@@ -1,0 +1,16 @@
+<dialog id="cart" aria-labelledby="cartTitle">
+  <div class="cart-head"><h2 id="cartTitle">Giỏ hàng</h2><button id="close" aria-label="Đóng giỏ hàng">×</button></div>
+  <div id="lines"></div>
+  <div id="checkout" hidden>
+    <fieldset><legend>Hình thức gọi món</legend>
+      <label><input type="radio" name="mode" value="TAI_QUAN" checked> Tại quán</label>
+      <label><input type="radio" name="mode" value="ONLINE"> Online</label>
+    </fieldset>
+    <dl><div><dt>Tiền món</dt><dd id="sub"></dd></div>
+    <div><dt id="rate"></dt><dd id="fee"></dd></div>
+    <div><dt>Tổng dự kiến</dt><dd id="total"></dd></div></dl>
+    <p>Thanh toán tại quán sau khi nhân viên lập hóa đơn.</p>
+    <button id="send" class="primary">Gửi yêu cầu gọi món <svg><use href="#arrow"/></svg></button>
+  </div>
+  <p id="warning" role="alert"></p>
+</dialog>

@@ -1,0 +1,15 @@
+<header>
+<div class="wrap nav">
+<a class="brand" href="#top"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
+<nav id="links">
+<a href="#top" class="active">Trang chủ</a><a href="#menu">Thực đơn</a>
+<a href="#about">Hỏi đáp</a><a href="#contact">Ghé quán</a>
+<div class="account-links">
+  <a href="{{ url_for('login_view') }}">Đăng nhập</a>
+  <a class="register" href="{{ url_for('register_view') }}">Đăng ký</a>
+</div>
+</nav>
+<button class="primary bag" id="open"><svg><use href="#bag"/></svg><span>Giỏ hàng</span><b id="count">0</b></button>
+<button id="toggle" aria-label="Điều hướng" aria-expanded="false" aria-controls="links"><svg><use href="#bars"/></svg></button>
+</div>
+</header>
