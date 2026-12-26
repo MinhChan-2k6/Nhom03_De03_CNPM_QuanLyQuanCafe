@@ -1,11 +1,13 @@
-{% extends 'layout/base.html' %}
+{% extends 'layout/account.html' %}
+{% set picture = 'space' %}
+{% set heading = 'Tạo tài khoản' %}
+{% set subtitle = 'Đăng ký để đặt món với tài khoản của bạn.' %}
+{% set submit = 'Đăng ký' %}
 {% block title %}Đăng ký · {{ shop.name }} Café{% endblock %}
-{% block header %}{% endblock %}
-{% block content %}
-<div class="wrap">
-  <h1>Đăng ký</h1>
-  <p>Trang đang được xây dựng.</p>
-  <a href="{{ url_for('index') }}">← Về trang chủ</a>
-</div>
+{% block fields %}
+  {{ field('name','Họ và tên','Nguyễn Minh An','name',150) }}
+  {{ field('phone','Số điện thoại','0901234567','tel',12,'tel') }}
+  {{ field('password','Mật khẩu','Tối thiểu 8 ký tự','new-password',128,'password') }}
+  {{ field('confirm','Xác nhận mật khẩu','Nhập lại mật khẩu','new-password',128,'password') }}
 {% endblock %}
-{% block footer %}{% endblock %}
+{% block switch %}Đã có tài khoản? <a href="{{ url_for('login_view') }}">Đăng nhập</a>{% endblock %}

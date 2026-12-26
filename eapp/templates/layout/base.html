@@ -7,9 +7,10 @@
   <meta name="application-name" content="Quản lý quán cafe">
   <title>{% block title %}{{ shop.name }} Café · Cà phê và bánh{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
-  {% if request.endpoint == "index" %}
+  {% if request.endpoint in ("index", "customer_menu") %}
   <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
   {% endif %}
+  {% block head %}{% endblock %}
 </head>
 <body id="top">
 {% include 'layout/icons.html' %}

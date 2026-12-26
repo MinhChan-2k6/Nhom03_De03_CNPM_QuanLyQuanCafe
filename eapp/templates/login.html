@@ -1,11 +1,11 @@
-{% extends 'layout/base.html' %}
+{% extends 'layout/account.html' %}
+{% set picture = 'hero' %}
+{% set heading = 'Đăng nhập' %}
+{% set subtitle = 'Chào bạn trở lại ' ~ shop.name ~ ' Café!' %}
+{% set submit = 'Đăng nhập' %}
 {% block title %}Đăng nhập · {{ shop.name }} Café{% endblock %}
-{% block header %}{% endblock %}
-{% block content %}
-<div class="wrap">
-  <h1>Đăng nhập</h1>
-  <p>Trang đang được xây dựng.</p>
-  <a href="{{ url_for('index') }}">← Về trang chủ</a>
-</div>
+{% block fields %}
+  {{ field('phone','Số điện thoại','0901234567','tel',12,'tel') }}
+  {{ field('password','Mật khẩu','Nhập mật khẩu','current-password',128,'password') }}
 {% endblock %}
-{% block footer %}{% endblock %}
+{% block switch %}Chưa có tài khoản? <a href="{{ url_for('register_view') }}">Đăng ký ngay</a>{% endblock %}

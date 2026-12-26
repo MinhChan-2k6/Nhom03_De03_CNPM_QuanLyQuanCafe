@@ -1,5 +1,8 @@
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from werkzeug.security import generate_password_hash, check_password_hash
+from eapp.models import NguoiDung, TaiKhoan
 from eapp import db
 from eapp.models import Mon, QuyDinhPhi, YeuCauGoiMon, ChiTietYeuCau
 from eapp.menu import PRODUCTS
@@ -7,7 +10,7 @@ from eapp.utils import product
 
 
 def local_time():
-    return datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
+    return datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None, microsecond=0)
 
 
 def catalog(lock_ids=None):
@@ -40,3 +43,52 @@ def save_request(mode, lines, customer=None):
                                      so_luong=line["quantity"]))
     db.session.commit()
     return number
+
+
+def accounts_by_phone(phone):
+    # Hỗ trợ cả hồ sơ cũ lưu số theo dạng +84.
+    numbers = (phone, "+84" + phone[1:])
+    return db.session.scalars(select(TaiKhoan).join(TaiKhoan.nguoi_dung)
+                              .where(NguoiDung.dien_thoai.in_(numbers)).limit(2)).all()
+
+
+def phone_taken(phone):
+    return bool(accounts_by_phone(phone)) or db.session.scalar(
+        select(TaiKhoan.ma_tk).where(TaiKhoan.ten_dang_nhap == phone)) is not None
+
+
+def active_account(account_id):
+    account = db.session.get(TaiKhoan, account_id)
+    return account if account and account.is_active else None
+
+
+def authenticate(phone, password):
+    matches = accounts_by_phone(phone)
+    if len(matches) != 1:
+        return None
+    account = matches[0]
+    if account and account.is_active and check_password_hash(account.mat_khau_bam, password):
+        return account
+    return None
+
+
+def register_customer(name, phone, password):
+    """Lưu hồ sơ và tài khoản trong cùng giao dịch. Trả False nếu trùng số điện thoại."""
+    if phone_taken(phone):
+        return False
+    customer = NguoiDung(ho_ten=name, dien_thoai=phone)
+    account = TaiKhoan(nguoi_dung=customer, ten_dang_nhap=phone,
+                       mat_khau_bam=generate_password_hash(password),
+                       ma_vt="KH", hoat_dong=1)
+    try:
+        db.session.add(account)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        if phone_taken(phone):
+            return False
+        raise
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return True
