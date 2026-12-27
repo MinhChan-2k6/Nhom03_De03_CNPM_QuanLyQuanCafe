@@ -1,0 +1,48 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Lập hóa đơn{% endblock %}
+
+{% block content %}
+<h1 class="text-center text-success mt-2">LẬP HÓA ĐƠN GỌI MÓN</h1>
+
+{% if session['cart'] %}
+<table class="table align-middle">
+  <tr>
+    <th>STT</th><th>Tên món</th><th style="width:120px">Số lượng</th>
+    <th>Đơn giá (VNĐ)</th><th>Thành tiền</th><th></th>
+  </tr>
+  {% for c in session['cart'].values() %}
+  <tr id="cart{{ c.id }}">
+    <td>{{ loop.index }}</td>
+    <td>{{ c.name }}</td>
+    <td><input type="number" min="1" class="form-control" value="{{ c.quantity }}"
+               onblur="updateCart({{ c.id }}, this)" /></td>
+    <td>{{ c.price|vnd }}</td>
+    <td>{{ (c.price * c.quantity)|vnd }}</td>
+    <td><button class="btn btn-sm btn-outline-danger" onclick="deleteCart({{ c.id }})">&times;</button></td>
+  </tr>
+  {% endfor %}
+</table>
+
+<div class="alert alert-info">
+  <p class="mb-1">Tổng số món: <strong class="cart-counter">{{ carts.total_quantity }}</strong> (tối đa {{ max_items }} món)</p>
+  <p class="mb-1">Tổng cộng: <strong>{{ bill.subtotal|vnd }} VNĐ</strong></p>
+  <p class="mb-1">Phí phục vụ: {{ '%g'|format(bill.fee_percent) }}% = {{ bill.fee|vnd }} VNĐ</p>
+  <p class="mb-0 fs-5">Tổng thanh toán: <strong class="text-danger">{{ bill.total|vnd }} VNĐ</strong></p>
+</div>
+
+<div class="row g-2 mb-4">
+  <div class="col-md-3">
+    <select id="channel" class="form-select">
+      <option value="in_place">Tại quán</option>
+      <option value="online">Đặt online</option>
+    </select>
+  </div>
+  <div class="col-md-3"><input type="text" id="table_no" class="form-control" placeholder="Số bàn (tại quán)" /></div>
+  <div class="col-md-3"><input type="text" id="customer_name" class="form-control" placeholder="Tên khách (đặt online)" /></div>
+  <div class="col-md-3"><button class="btn btn-success w-100" onclick="sendReceipt()">Lập hóa đơn &amp; gửi thu ngân</button></div>
+</div>
+{% else %}
+<div class="alert alert-warning mt-2">Hóa đơn chưa có món nào. <a href="/">Chọn món</a></div>
+{% endif %}
+{% endblock %}

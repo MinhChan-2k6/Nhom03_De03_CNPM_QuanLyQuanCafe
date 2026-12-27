@@ -1,0 +1,30 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Thu ngân{% endblock %}
+
+{% block content %}
+<h1 class="text-center text-success mt-2">HÓA ĐƠN CHỜ THANH TOÁN</h1>
+
+{% if receipts %}
+<table class="table align-middle">
+  <tr><th>Mã</th><th>Giờ lập</th><th>Hình thức</th><th>Bàn / Khách</th><th>Số món</th><th>Tổng thanh toán</th><th></th></tr>
+  {% for r in receipts %}
+  <tr>
+    <td><a href="/receipts/{{ r.id }}">{{ r }}</a></td>
+    <td>{{ r.created_date.strftime('%H:%M %d/%m') }}</td>
+    <td>{{ 'Online' if r.channel == ChannelEnum.ONLINE else 'Tại quán' }}</td>
+    <td>{{ r.table_no or r.customer_name }}</td>
+    <td>{{ r.details|sum(attribute='quantity') }}</td>
+    <td>{{ r.total|vnd }} VNĐ</td>
+    <td class="d-flex gap-1">
+      <form method="post" action="/receipts/{{ r.id }}/pay"><button class="btn btn-sm btn-success">Thanh toán</button></form>
+      <form method="post" action="/receipts/{{ r.id }}/cancel" onsubmit="return confirm('Hủy hóa đơn này?')">
+        <button class="btn btn-sm btn-outline-danger">Hủy</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="alert alert-info mt-2">Không có hóa đơn nào đang chờ.</div>
+{% endif %}
+{% endblock %}

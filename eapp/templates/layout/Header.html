@@ -1,0 +1,65 @@
+<nav class="navbar navbar-expand-sm bg-dark navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="{{ home_url }}">&#9749; Quán Cafe</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#collapsibleNavbar">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="collapsibleNavbar">
+            <ul class="navbar-nav me-auto">
+                {% if current_user.is_authenticated %}
+
+                {% if current_user.user_role == UserRoleEnum.STAFF %}
+                <li class="nav-item"><a class="nav-link active" href="/">Thực đơn</a></li>
+                {% for c in categories %}
+                <li class="nav-item"><a class="nav-link" href="/?category_id={{ c.id }}">{{ c.name }}</a></li>
+                {% endfor %}
+                <li class="nav-item">
+                    <a class="nav-link text-warning" href="/cart">&#128722; Hóa đơn <span class="badge bg-danger cart-counter">{{ carts.total_quantity }}</span></a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-info" href="/online-orders">Đơn online <span class="badge bg-warning text-dark">{{ awaiting_count }}</span></a>
+                </li>
+                {% endif %}
+
+                {% if current_user.user_role == UserRoleEnum.CUSTOMER %}
+                <li class="nav-item"><a class="nav-link active" href="/order">Thực đơn</a></li>
+                {% for c in categories %}
+                <li class="nav-item"><a class="nav-link" href="/order?category_id={{ c.id }}">{{ c.name }}</a></li>
+                {% endfor %}
+                <li class="nav-item">
+                    <a class="nav-link text-warning" href="/order/cart">&#128722; Giỏ món <span class="badge bg-danger cart-counter">{{ order_carts.total_quantity }}</span></a>
+                </li>
+                <li class="nav-item"><a class="nav-link text-info" href="/order/done">Đơn của tôi</a></li>
+                {% endif %}
+
+                {% if current_user.user_role == UserRoleEnum.CASHIER %}
+                <li class="nav-item"><a class="nav-link active" href="/cashier">Thu ngân</a></li>
+                {% endif %}
+
+                {% if current_user.user_role == UserRoleEnum.ADMIN %}
+                <li class="nav-item"><a class="nav-link active" href="/admin">Quản trị</a></li>
+                {% endif %}
+
+                <li class="nav-item">
+                    <a class="nav-link text-success" href="{{ home_url }}">
+                        <img src="{{ current_user.avatar }}" width="30" class="rounded-circle" />
+                        Chào {{ current_user.username }}!
+                    </a>
+                </li>
+                <li class="nav-item"><a class="nav-link text-danger" href="/logout">Đăng xuất</a></li>
+
+                {% else %}
+                <li class="nav-item"><a class="nav-link text-success" href="/login">&#128113; Đăng nhập</a></li>
+                <li class="nav-item"><a class="nav-link text-info" href="/register">Đăng ký</a></li>
+                {% endif %}
+            </ul>
+
+            {% if current_user.is_authenticated and current_user.user_role in [UserRoleEnum.STAFF, UserRoleEnum.CUSTOMER] %}
+            <form method="get" action="{{ '/' if current_user.user_role == UserRoleEnum.STAFF else '/order' }}" class="d-flex">
+                <input class="form-control me-2" type="text" placeholder="Tìm món..." name="kw" />
+                <button class="btn btn-primary" type="submit">Tìm</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</nav>

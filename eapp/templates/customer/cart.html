@@ -1,0 +1,40 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Giỏ món{% endblock %}
+
+{% block content %}
+<h1 class="text-center text-success mt-2">GIỎ MÓN CỦA BẠN</h1>
+
+{% if session['order_cart'] %}
+<table class="table align-middle">
+  <tr>
+    <th>STT</th><th>Tên món</th><th style="width:120px">Số lượng</th>
+    <th>Đơn giá (VNĐ)</th><th>Thành tiền</th><th></th>
+  </tr>
+  {% for c in session['order_cart'].values() %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td>{{ c.name }}</td>
+    <td><input type="number" min="1" class="form-control" value="{{ c.quantity }}"
+               onblur="updateCart({{ c.id }}, this, '/api/order/carts')" /></td>
+    <td>{{ c.price|vnd }}</td>
+    <td>{{ (c.price * c.quantity)|vnd }}</td>
+    <td><button class="btn btn-sm btn-outline-danger" onclick="deleteCart({{ c.id }}, '/api/order/carts')">&times;</button></td>
+  </tr>
+  {% endfor %}
+</table>
+
+<div class="alert alert-info">
+  <p class="mb-1">Tổng số món: <strong class="cart-counter">{{ order_carts.total_quantity }}</strong> (tối đa {{ max_items }} món)</p>
+  <p class="mb-1">Tổng cộng: <strong>{{ bill.subtotal|vnd }} VNĐ</strong></p>
+  <p class="mb-1">Phí phục vụ: {{ '%g'|format(bill.fee_percent) }}% = {{ bill.fee|vnd }} VNĐ</p>
+  <p class="mb-0 fs-5">Tổng thanh toán (tạm tính): <strong class="text-danger">{{ bill.total|vnd }} VNĐ</strong></p>
+</div>
+
+<p>Đặt cho: <strong>{{ current_user.name }}</strong></p>
+<p class="text-muted">Đơn sẽ được nhân viên tiếp nhận rồi chuyển cho thu ngân; bạn thanh toán tại quán.</p>
+<button class="btn btn-success mb-4" onclick="sendOrder()">Gửi đơn đặt món</button>
+{% else %}
+<div class="alert alert-warning mt-2">Giỏ món đang trống. <a href="/order">Chọn món</a></div>
+{% endif %}
+{% endblock %}

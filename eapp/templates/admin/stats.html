@@ -1,0 +1,48 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<h1 class="text-center text-success">THỐNG KÊ - BÁO CÁO DOANH THU</h1>
+
+<form method="get" class="form-inline mb-3">
+  Tháng <input type="number" name="month" min="1" max="12" value="{{ month }}" class="form-control mx-2" style="width:90px" />
+  Năm <input type="number" name="year" min="2000" value="{{ year }}" class="form-control mx-2" style="width:110px" />
+  <button class="btn btn-primary">Xem</button>
+</form>
+
+<p>Doanh thu tháng {{ month }}/{{ year }}: <strong>{{ '{:,}'.format(month_total).replace(',', '.') }} VNĐ</strong>
+   (chỉ tính hóa đơn đã thanh toán)</p>
+
+<div class="row">
+  <div class="col-md-7">
+    <h5>Doanh thu từng ngày trong tháng {{ month }}</h5>
+    <canvas id="dayChart"></canvas>
+  </div>
+  <div class="col-md-5">
+    <h5>Tỷ lệ món bán chạy nhất tháng {{ month }}</h5>
+    {% if top_labels %}
+    <canvas id="topChart"></canvas>
+    {% else %}
+    <div class="alert alert-warning">Chưa có dữ liệu bán hàng trong tháng này.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row mt-4">
+  <div class="col-12">
+    <h5>Doanh thu từng tháng năm {{ year }}</h5>
+    <canvas id="monthChart"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+  window.onload = function() {
+    drawChart({{ day_values|tojson }}, {{ day_labels|tojson }}, 'Doanh thu (VNĐ)', 'bar', 'dayChart');
+    {% if top_labels %}
+    drawChart({{ top_values|tojson }}, {{ top_labels|tojson }}, 'Số lượng bán', 'pie', 'topChart');
+    {% endif %}
+    drawChart({{ month_values|tojson }}, ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'], 'Doanh thu (VNĐ)', 'bar', 'monthChart');
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Đơn online chờ tiếp nhận{% endblock %}
+
+{% block content %}
+<h1 class="text-center text-success mt-2">ĐƠN ONLINE CHỜ TIẾP NHẬN</h1>
+
+{% if receipts %}
+<table class="table align-middle">
+  <tr><th>Mã</th><th>Giờ đặt</th><th>Khách</th><th>Món</th><th>Tổng thanh toán</th><th></th></tr>
+  {% for r in receipts %}
+  <tr>
+    <td>{{ r }}</td>
+    <td>{{ r.created_date.strftime('%H:%M %d/%m') }}</td>
+    <td>{{ r.customer_name }}</td>
+    <td>
+      {% for d in r.details %}{{ d.product.name }} x{{ d.quantity }}{% if not loop.last %}, {% endif %}{% endfor %}
+    </td>
+    <td>{{ r.total|vnd }} VNĐ</td>
+    <td class="d-flex gap-1">
+      <form method="post" action="/online-orders/{{ r.id }}/accept"><button class="btn btn-sm btn-success">Tiếp nhận &amp; gửi thu ngân</button></form>
+      <form method="post" action="/online-orders/{{ r.id }}/reject" onsubmit="return confirm('Từ chối đơn này?')">
+        <button class="btn btn-sm btn-outline-danger">Từ chối</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="alert alert-info mt-2">Không có đơn online nào đang chờ.</div>
+{% endif %}
+{% endblock %}
