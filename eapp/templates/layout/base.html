@@ -33,13 +33,13 @@
 </head>
 <body class="qc-site {% if cash_view %}cash-site {% endif %}{% if staff_view %}staff-site {% endif %}{{ 'qc-work' if not shop_view else 'qc-public' }}">
   <a class="qc-skip" href="#content">Đến nội dung chính</a>
-  {% block header %}{% include 'layout/Header.html' %}{% endblock %}
+  {% block header %}{% include 'layout/header.html' %}{% endblock %}
   <main id="content" class="{{ 'container' if not shop_view else 'qc-main qc-wrap' }}">
     {% for cat, msg in get_flashed_messages(with_categories=true) %}
       <div class="alert alert-{{ cat }} mt-2" role="status">{{ msg }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
-  {% block footer %}{% include 'layout/Footer.html' %}{% endblock %}
+  {% block footer %}{% include 'layout/footer.html' %}{% endblock %}
 </body>
 </html>
