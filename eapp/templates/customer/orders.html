@@ -1,0 +1,48 @@
+{% set labels={'WAITING':'Chờ tiếp nhận','PENDING':'Chờ thanh toán','PAID':'Đã thanh toán','CANCEL':'Đã hủy'} %}
+{% macro ticket(r,opened=false) %}
+{% set state=r.status.name %}
+{% set payment=payments.get(r.id) if payments is defined else none %}
+<details class="ticket" data-receipt="{{ r.id }}" {% if opened %}open{% endif %}>
+  <summary>
+    <div class="ticket-name">
+      <strong>{{ r }}</strong> · {{ 'Bàn ' ~ r.table_no if r.channel==ChannelEnum.IN_PLACE else 'Online' }}
+      <small>{{ r.created_date.strftime('%d/%m/%Y · %H:%M') }}</small>
+    </div>
+    <div class="ticket-dishes">{{ r.details[0].product.name if r.details else '' }}{% if r.details|length>1 %} và {{ r.details|length - 1 }} món khác{% endif %}</div>
+    <span class="phase {{ state }}">{{ 'Đã từ chối' if r.id in rejections else ('Mở VNPay' if payment and payment.state=='READY' else ('Chờ VNPay' if payment and payment.state=='PROCESSING' else labels[state])) }}</span>
+    <strong class="amount">{{ r.total|vnd }} ₫</strong>
+  </summary>
+  {% if r.id in rejections %}<p style="margin:0 20px 14px;color:#903b27;overflow-wrap:anywhere"><b>Lý do từ chối</b> · {{ rejections[r.id] }}</p>{% endif %}
+  <div class="ticket-info">
+    {% if state=='WAITING' %}<p>Quán đã nhận yêu cầu. Vui lòng đợi nhân viên kiểm tra món.</p>
+    {% elif state=='PENDING' and payment and payment.state=='READY' %}
+      <p>Thu ngân đã mở thanh toán cho hóa đơn này.</p>
+      <a class="qc-btn" href="/vnpay/t/{{ payment.ticket }}" target="_blank" rel="noopener noreferrer">Thanh toán bằng VNPay Sandbox ↗</a>
+    {% elif state=='PENDING' and payment and payment.state=='PROCESSING' %}
+      <p>VNPay đang xác nhận giao dịch. Vui lòng không thanh toán lại.</p>
+    {% elif state=='PENDING' %}<p>Hãy đến quầy thanh toán hoặc chờ thu ngân mở VNPay.</p>
+    {% elif state=='PAID' and r.paid_date %}<p>Thanh toán lúc {{ r.paid_date.strftime('%H:%M · %d/%m/%Y') }}{% if payment %} · {{ 'Tiền mặt' if payment.method=='CASH' else 'VNPay Sandbox' }}{% endif %}</p>{% endif %}
+    {% for line in r.details %}
+    <div><span>{{ line.product.name }} <small>{{ line.quantity }} {{ line.product.unit }} × {{ line.unit_price|vnd }} ₫</small></span><b>{{ line.amount|vnd }} ₫</b></div>
+    {% endfor %}
+    <div class="subtotal"><span>Tiền món</span><span>{{ r.subtotal|vnd }} ₫</span></div>
+    <div><span>Phí phục vụ ({{ '%g'|format(r.fee_percent) }}%)</span><span>{{ r.fee_amount|vnd }} ₫</span></div>
+    <div><strong>Tổng thanh toán</strong><strong>{{ r.total|vnd }} ₫</strong></div>
+  </div>
+</details>
+{% endmacro %}
+<h2>Đơn hiện tại <span>{{ active|length }}</span></h2>
+{% for r in active %}{{ ticket(r,loop.first) }}{% else %}
+<div class="empty">Bạn chưa có đơn đang chờ. <a href="/order">Xem thực đơn →</a></div>
+{% endfor %}
+<h2 id="history">Lịch sử đơn hàng <span>{{ history_count }}</span></h2>
+{% for r in history %}{{ ticket(r) }}{% else %}
+<div class="empty">Các đơn đã thanh toán hoặc đã hủy sẽ xuất hiện ở đây.</div>
+{% endfor %}
+{% if pages>1 %}
+<nav class="shop-pages" aria-label="Lịch sử đơn">
+  {% if page>1 %}<a href="?page={{ page-1 }}#history">← Trước</a>{% endif %}
+  <span>Trang {{ page }} / {{ pages }}</span>
+  {% if page<pages %}<a href="?page={{ page+1 }}#history">Sau →</a>{% endif %}
+</nav>
+{% endif %}

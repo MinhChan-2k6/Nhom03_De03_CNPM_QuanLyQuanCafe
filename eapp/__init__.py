@@ -1,30 +1,28 @@
-from pathlib import Path
-from dotenv import load_dotenv
-import os
-import secrets
-
 from flask import Flask
-from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import URL
-
-load_dotenv(Path(__file__).resolve().parents[1] / ".env", interpolate=False)
+from flask_login import LoginManager
+from sqlalchemy.engine import URL
+import cloudinary
 
 app = Flask(__name__)
-app.config.update(
-    SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
-    SQLALCHEMY_DATABASE_URI=URL.create(
-        "mysql+pymysql",
-        username=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD"),
-        host=os.getenv("DB_HOST", "127.0.0.1"),
-        port=int(os.getenv("DB_PORT", "3306")),
-        database="QuanLyCafe",
-        query={"charset": "utf8mb4"},
-    ),
-    SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
-    SQLALCHEMY_TRACK_MODIFICATIONS=False,
-    MAX_CONTENT_LENGTH=6*1024*1024,
+app.secret_key = '1234567890'
+
+app.config["SQLALCHEMY_DATABASE_URI"] = URL.create(
+    drivername="mysql+pymysql",
+    username="root",
+    password="Minhchan123@",
+    host="localhost",
+    port=3306,
+    database="coffeedb",
+    query={"charset": "utf8mb4"}
 )
-db = SQLAlchemy(app)
-login = LoginManager(app)
+
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = True
+app.config["PAGE_SIZE"] = 8
+
+db = SQLAlchemy(app=app)
+
+login = LoginManager(app=app)
+login.login_view = 'login_view'
+
+# Giữ nguyên phần cấu hình Cloudinary của bạn bên dưới

@@ -1,11 +1,14 @@
-{% extends 'layout/account.html' %}
-{% set picture = 'hero' %}
-{% set heading = 'Đăng nhập' %}
-{% set subtitle = 'Chào bạn trở lại ' ~ shop.name ~ ' Café!' %}
-{% set submit = 'Đăng nhập' %}
-{% block title %}Đăng nhập · {{ shop.name }} Café{% endblock %}
-{% block fields %}
-  {{ field('identifier','Số điện thoại','0901234567','username',80) }}
-  {{ field('password','Mật khẩu','Nhập mật khẩu','current-password',128,'password') }}
+{% extends 'layout/Base.html' %}
+{% block title %}Đăng nhập{% endblock %}
+{% block content %}
+<section class="qc-auth">
+  <h1>Đăng nhập</h1>
+  {% if err_msg %}<p class="alert alert-danger" role="alert">{{ err_msg }}</p>{% endif %}
+  <form method="post" action="{{ url_for('login_process', next=request.args.get('next')) }}">
+    <label>Tên đăng nhập<input type="text" name="username" id="username" autocomplete="username" required value="{{ request.form.get('username','') }}"></label>
+    <label>Mật khẩu<input type="password" name="password" id="password" autocomplete="current-password" required></label>
+    <button class="qc-btn" type="submit">Đăng nhập</button>
+  </form>
+  <p>Chưa có tài khoản? <a href="{{ url_for('register_view', next=request.args.get('next')) }}">Đăng ký</a></p>
+</section>
 {% endblock %}
-{% block switch %}Chưa có tài khoản? <a href="{{ url_for('register_view') }}">Đăng ký ngay</a>{% endblock %}

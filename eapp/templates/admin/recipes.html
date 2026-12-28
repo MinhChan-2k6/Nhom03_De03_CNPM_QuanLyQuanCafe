@@ -1,0 +1,103 @@
+{% extends 'admin/master.html' %}
+{% block head_tail %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/qc-recipes.css') }}">
+{% endblock %}
+{% block body %}
+<div class="rc">
+  <form class="rc-filter" method="get">
+    <input type="search" name="search" class="form-control" value="{{ filters.search or '' }}"
+           maxlength="100" placeholder="Tên món hoặc nguyên liệu" aria-label="Tên món hoặc nguyên liệu">
+    <select name="category_id" class="form-control" aria-label="Danh mục">
+      <option value="">Tất cả danh mục</option>
+      {% for c in categories %}
+        <option value="{{ c.id }}" {% if c.id == filters.category_id %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="state" class="form-control" aria-label="Công thức">
+      <option value="">Tất cả món</option>
+      <option value="ready" {% if filters.state=='ready' %}selected{% endif %}>Đã có công thức</option>
+      <option value="empty" {% if filters.state=='empty' %}selected{% endif %}>Chưa có công thức</option>
+    </select>
+    <button class="btn btn-primary"><i class="fa fa-search"></i> Tìm</button>
+    {% if filters.search or filters.category_id or filters.state %}
+      <a href="{{ url_for('.index_view') }}">Xóa lọc</a>
+    {% endif %}
+    <a class="rc-table-link" href="{{ url_for('.index_view', view='table') }}"><i class="fa fa-table"></i> Dạng bảng</a>
+  </form>
+  {% if selected %}
+  <div class="rc-layout">
+    <nav class="rc-picker" aria-label="Danh sách món">
+      <div class="rc-count">Danh sách món <b>{{ products|length }}</b></div>
+      <div class="rc-links">
+        {% for p, n in products %}
+        <a href="{{ url_for('.index_view', product_id=p.id, **filters) }}"
+           {% if p.id==selected.id %}aria-current="page"{% endif %}>
+          <span>{{ p.name }}{% if not p.active %}<small>Ngừng bán</small>{% endif %}</span>
+          {% if n %}<span class="rc-qty" title="{{ n }} nguyên liệu">{{ n }}</span>
+          {% else %}<span class="rc-missing">Chưa có</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      <select class="form-control rc-mobile" aria-label="Chọn món" onchange="location.assign(this.value)">
+        {% for p, n in products %}
+          <option value="{{ url_for('.index_view', product_id=p.id, **filters) }}" {% if p.id==selected.id %}selected{% endif %}>{{ p.name }} · {{ n ~ ' nguyên liệu' if n else 'Chưa có công thức' }}</option>
+        {% endfor %}
+      </select>
+    </nav>
+    <section class="rc-detail">
+      <header>
+        <div><small>{{ selected.category.name }} · Mã món {{ selected.id }}</small>
+          <h2>{{ selected.name }}</h2>
+          <p>Định lượng cho <b>1 {{ selected.unit or 'phần' }}</b> · {{ lines|length }} nguyên liệu</p>
+          <p>Tối đa <b>{{ maximum }} {{ selected.unit or 'phần' }}</b> theo tồn khả dụng{% if not selected.active %} · Ngừng bán{% endif %}</p>
+        </div>
+        <a class="btn btn-primary" href="{{ url_for('.create_view', product_id=selected.id, url=return_url) }}">
+          <i class="fa fa-plus"></i> Thêm nguyên liệu
+        </a>
+      </header>
+      {% if lines %}
+      <div class="rc-grid rc-heading"><span>Nguyên liệu</span><span>Lượng dùng</span><span>Tồn kho</span><span>Thao tác</span></div>
+      {% for line in lines %}
+      {% set item = line.ingredient %}
+      <div class="rc-grid rc-item">
+        <div class="rc-name">{{ ingredient_display(item) }}<small>Mã kho #{{ item.id }}</small></div>
+        <div class="rc-amount"><small>Lượng dùng</small><b>{{ quantity_text(line.quantity) }} {{ item.unit or '' }}</b>
+          {% if item.unit in ('kg', 'lít', 'l') and line.quantity < 1 %}
+            <small>≈ {{ quantity_text(line.quantity*1000) }} {{ 'g' if item.unit=='kg' else 'ml' }}</small>
+          {% endif %}
+        </div>
+        <div class="rc-stock"><small>Tồn kho</small>
+          {% if item.quantity is not none %}{{ quantity_text(item.quantity) }} {{ item.unit or '' }}
+          <small>Đang giữ {{ quantity_text(inventory.held[item.id]) }} {{ item.unit }}</small>
+          <small>Khả dụng <b>{{ quantity_text(inventory.free(item.id)) }} {{ item.unit }}</b></small>
+          {% if inventory.free(item.id) < line.quantity or line.quantity <= 0 %}<small class="rc-lack">Thiếu cho 1 {{ selected.unit or 'phần' }}</small>{% endif %}
+          {% else %}Chưa ghi nhận{% endif %}
+        </div>
+        <div class="rc-actions">
+          <a href="{{ url_for('.edit_view', id=line.id, url=return_url) }}" aria-label="Sửa {{ ingredient_display(item) }}"><i class="fa fa-pencil"></i> Sửa</a>
+          <form method="post" action="{{ url_for('.delete_view') }}" data-item="{{ ingredient_display(item) }}" data-product="{{ selected.name }}"
+                onsubmit="return confirm('Gỡ ' + this.dataset.item + ' khỏi công thức ' + this.dataset.product + '? Nguyên liệu vẫn được giữ trong kho.')">
+            <input name="id" type="hidden" value="{{ line.id }}">
+            <input name="url" type="hidden" value="{{ return_url }}">
+            {% if delete_form.csrf_token is defined %}{{ delete_form.csrf_token(id='csrf-' ~ line.id) }}{% endif %}
+            <button type="submit" aria-label="Gỡ {{ ingredient_display(item) }}"><i class="fa fa-trash-o"></i> Gỡ</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="rc-nodata"><i class="fa fa-list-alt"></i><h3>Chưa có công thức</h3>Thêm nguyên liệu để tự động trừ kho khi thanh toán món này.</div>
+      {% endif %}
+    </section>
+  </div>
+  {% else %}
+    <div class="rc-nodata"><h3>Không tìm thấy món phù hợp</h3><a href="{{ url_for('.index_view') }}">Xem tất cả món</a></div>
+  {% endif %}
+</div>
+<script>
+  const list = document.querySelector('.rc-links');
+  const current = list?.querySelector('[aria-current]');
+  if (current) list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+</script>
+{% endblock %}

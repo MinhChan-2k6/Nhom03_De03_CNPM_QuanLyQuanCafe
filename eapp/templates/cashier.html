@@ -1,104 +1,94 @@
-{% extends 'layout/base.html' %}
-{% block title %}Thu ngân · {{ shop.name }} Café{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/order.css',v='dish-images1') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/cashier.css') }}">
-<script defer src="{{ url_for('static',filename='js/cashier.js',v='roles6') }}"></script>
-<script defer src="{{ url_for('static',filename='js/queue.js') }}"></script>
-{% endblock %}
-{% block header %}
-<header><div class="wrap nav">
-<a class="brand" href="{{ url_for('index') }}"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
-<div class="staff"><strong>{{ current_user.nguoi_dung.ho_ten }}</strong>
-<form action="{{ url_for('logout_view') }}" method="post">
-<input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="outline">Đăng xuất</button>
-</form></div></div></header>
-{% endblock %}
+{% extends 'layout/Base.html' %}
+{% block title %}Thu ngân{% endblock %}
+{% macro fields() %}
+<input type="hidden" name="csrf" value="{{ session.cash_csrf }}">
+<input type="hidden" name="total" value="{{ r.total|int }}">
+{% if p %}<input type="hidden" name="ref" value="{{ p.ref }}">{% endif %}
+{% endmacro %}
 {% block content %}
-<div class="wrap workspace">
-<div class="bar heading"><div><div class="eyebrow"><svg><use href="#sun"/></svg>Thu ngân</div>
-<h1>Thanh toán hóa đơn</h1></div>
-<a class="outline" href="{{ url_for('cashier.desk',state=state) }}">↻ Làm mới</a></div>
-<div class="tabs" aria-label="Trạng thái hóa đơn">
-{% for key,label in states.items() %}
-<a href="{{ url_for('cashier.desk',state=key) }}" {% if state==key %}aria-current="page"{% endif %}>{{ "Chờ xử lý" if key=="CHO" else label }}</a>
-{% endfor %}</div>
-{% for category,msg in get_flashed_messages(with_categories=true) %}
-<p class="alert {{ category }}" role="status">{{ msg }}</p>
-{% endfor %}
-{% set labels={'DESK':'Chờ mở thanh toán','READY':'Chờ khách thanh toán','PAYING':'Chờ VNPay xác nhận','PAID':'Chờ đối soát'} %}
-<div class="desk">
-<aside>
-<div class="bar"><h2>Hóa đơn</h2><b class="badge">{{ bills|length }}</b></div>
-<div class="tickets" {% if state=='CHO' %}data-live="cashier"{% endif %}>
-{% for row in bills %}
-<a data-key="{{ row.ma_hd }}-{{ row.phase }}" href="{{ url_for('cashier.desk',state=state,id=row.ma_hd) }}" {% if bill and row.ma_hd==bill.ma_hd %}aria-current="page"{% endif %}>
-<div class="bar"><strong>#{{ row.ma_hd }}</strong><span>{{ 'Online' if row.hinh_thuc=='ONLINE' else 'Tại quán' }}</span></div>
-<div class="guest">{{ row.ho_ten or 'Khách vãng lai' }}</div>
-{% if state=='CHO' and row.phase in labels %}<small>{{ labels[row.phase] }}</small>{% elif row.ma_gd %}<small>Đã trả qua VNPay</small>{% endif %}<strong>{{ row.tong_thanh_toan|vnd }}</strong>
-<small>{{ (row.luc_xu_ly or row.luc_gui or row.luc_lap).strftime('%H:%M · %d/%m/%Y') }}</small>
-</a>
-{% else %}<p>Danh sách trống.</p>{% endfor %}
-</div>
-</aside>
-<section class="invoice">
-{% if bill %}
-<div class="receipt-title"><strong>{{ shop.name }} Café</strong><div>Hóa đơn thanh toán</div></div>
-<div class="bar"><h2>Hóa đơn #{{ bill.ma_hd }}</h2><span class="status {{ state }}">{{ labels.get(bill.phase,states[state]) if state=='CHO' else states[state] }}</span></div>
-<div class="details">
-{% if state=='CHO' %}
-{% if bill.phase=='DESK' %}<p>Kiểm tra hóa đơn trước khi mở nút thanh toán trong giỏ hàng của khách.</p>
-{% elif bill.phase=='READY' %}<p>Khách đã có thể thanh toán trong giỏ hàng.</p>
-{% elif bill.phase=='PAYING' %}<p>Mã tham chiếu · {{ bill.tham_chieu }} · Không thu thêm tiền.</p>{% endif %}
-{% endif %}
-{% if bill.ma_gd %}<strong class="paid-note">Đã trả qua VNPay Sandbox · GD {{ bill.ma_gd }} · Không thu thêm</strong>{% endif %}
-<p>{{ bill.ho_ten or 'Khách vãng lai' }} · {{ 'Online' if bill.hinh_thuc=='ONLINE' else 'Tại quán' }} · Yêu cầu #{{ bill.ma_yc }}</p>
-<p>Phục vụ · {{ bill.phuc_vu }} · {{ bill.luc_lap.strftime('%H:%M %d/%m/%Y') }}</p>
-{% if bill.luc_xu_ly %}<p>Thu ngân · {{ bill.thu_ngan }} · {{ bill.luc_xu_ly.strftime('%H:%M %d/%m/%Y') }}</p>{% endif %}
-</div>
-<div class="scroll"><table><thead><tr><th>STT</th><th>Tên món</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
-<tbody>{% for r in lines %}
-<tr><td>{{ r.stt }}</td><td><div class="dish">{% if r.image %}<img src="{{ r.image }}" alt="">{% endif %}{{ r.ten_mon }}</div></td>
-<td>{{ r.don_vi }}</td><td>{{ r.so_luong }}</td><td>{{ r.don_gia|vnd }}</td><td>{{ (r.so_luong*r.don_gia)|vnd }}</td></tr>
-{% endfor %}</tbody></table></div>
-<div class="foot"><div><b>{{ lines|length }} món</b><p>Đơn vị tiền tệ · VNĐ</p></div>
-<div class="totals">
-<div class="bar">Tiền món <b>{{ bill.tien_mon|vnd }}</b></div>
-<div class="bar">Phí phục vụ ({{ ('%g' % (bill.ty_le_bp/100))|replace('.', ',') }}%) <b>{{ bill.tien_phi|vnd }}</b></div>
-<div class="bar grand">Tổng thanh toán <strong>{{ bill.tong_thanh_toan|vnd }}</strong></div>
-{% if state=='CHO' %}
-<div class="actions">
-{% if not bill.ma_gd and bill.phase!='PAYING' %}<button class="outline cancel" id="cancel">Hủy hóa đơn</button>{% endif %}
-{% if bill.phase in ('DESK','PAYING') %}
-<form method="post" action="{{ url_for('cashier.process',number=bill.ma_hd,action='open' if bill.phase=='DESK' else 'check') }}">
-<input type="hidden" name="csrf" value="{{ session.csrf }}">
-<input type="hidden" name="total" value="{{ bill.tong_thanh_toan|int }}">
-<button type="submit" class="primary" id="gateway">{{ 'Mở thanh toán VNPay' if bill.phase=='DESK' else 'Kiểm tra giao dịch' }}</button>
-</form>
-{% elif bill.phase!='READY' %}
-<button class="primary" id="pay" data-vnp="{{ 1 if bill.ma_gd else 0 }}">{{ 'Xác nhận đối soát' if bill.ma_gd else 'Xác nhận đã thu tiền' }}</button>
-{% endif %}
-</div>
-{% elif state=='DA_THU' %}
-<button class="primary" id="print">In hóa đơn <svg viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg></button>
-<p id="printMessage" role="status" hidden>Nếu chưa in được, hãy kiểm tra máy in rồi thử lại.</p>
-{% endif %}
-</div></div>
-{% if state=='CHO' %}
-<dialog id="confirm" aria-labelledby="question">
-<h2 id="question"></h2><p id="explain"></p>
-<form method="post" data-pay="{{ url_for('cashier.process',number=bill.ma_hd,action='pay') }}" data-cancel="{{ url_for('cashier.process',number=bill.ma_hd,action='cancel') }}">
-<input type="hidden" name="csrf" value="{{ session.csrf }}">
-<input type="hidden" name="total" value="{{ bill.tong_thanh_toan|int }}">
-<div class="actions"><button class="outline" type="button" id="back" autofocus>Quay lại</button>
-<button class="primary" id="accept" type="submit"></button></div>
-</form></dialog>
-{% endif %}
-{% else %}
-<div class="empty"><img src="{{ url_for('static',filename='img/hero.webp') }}" alt="">
-<h2>{{ 'Chọn hóa đơn để xem' if bills else 'Chưa có hóa đơn ' ~ states[state]|lower }}</h2>
-{% if state=='CHO' and not bills %}<p>Nhấn “Làm mới” khi nhân viên phục vụ gửi hóa đơn.</p>{% endif %}</div>
-{% endif %}
-</section></div></div>
+<section class="shop-page counter" data-id="{{ r.id if r else 0 }}" data-queue='{{ queue|tojson }}'>
+  <div class="shop-bar"><h1>Hóa đơn chờ thanh toán</h1><a class="pill" href="{{ url_for('cashier_view',order=r.id if r else none) }}">↻ Làm mới</a></div>
+  <p id="queue-change" hidden role="status">Danh sách đã thay đổi. <a href="{{ url_for('cashier_view',order=r.id if r else none) }}">Làm mới danh sách →</a></p>
+  {% if rows %}
+  <div class="cash-layout">
+    <aside>
+      <input type="search" placeholder="Tìm mã, bàn, khách…" aria-label="Tìm hóa đơn" id="filter-bill">
+      <nav class="cash-list" aria-label="Hóa đơn đang chờ">
+        {% for item in rows %}
+        <a href="/cashier?order={{ item.id }}" {% if r.id==item.id %}aria-current="true"{% endif %}>
+          <div><b>{{ item }}</b><span class="tag">{{ 'Bàn ' ~ item.table_no if item.table_no else 'Online' }}</span></div>
+          <strong>{{ item.customer_name or 'Khách vãng lai' }}</strong>
+          <div><time>{{ item.created_date.strftime('%H:%M · %d/%m') }}</time><b>{{ item.total|vnd }} ₫</b></div>
+          {% if item.id in payments %}<small>{{ 'Đang xác minh VNPay' if payments[item.id].state=='PROCESSING' else 'Đã mở VNPay' }}</small>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
+      <p hidden id="no-match">Không tìm thấy hóa đơn.</p>
+    </aside>
+    <article class="cash-panel">
+      <div class="cash-heading">
+        <h2>{{ r }} <span class="tag">{{ 'Bàn ' ~ r.table_no if r.table_no else 'Online' }}</span></h2>
+        {% if not p %}<form method="post" action="/receipts/{{ r.id }}/cancel" data-confirm="Hủy hóa đơn {{ r }}? Hóa đơn sẽ không ghi nhận doanh thu.">{{ fields() }}<button class="link-danger">Hủy hóa đơn</button></form>{% endif %}
+      </div>
+      <p class="minor">{{ r.customer_name or 'Khách vãng lai' }} · {{ r.created_date.strftime('%H:%M, %d/%m/%Y') }} · Phục vụ {{ r.user.name if r.user else '—' }}</p>
+      {% include 'cash_bill.html' %}
+      {% if stock_problem %}
+      <p class="notice" role="alert">{{ stock_problem }} Hãy kiểm tra kho và làm mới trước khi thu tiền.</p>
+      {% elif not p %}
+      <h3>Phương thức thanh toán</h3>
+      <div class="choices">
+        <button aria-pressed="true" data-option="cash">Tiền mặt</button>
+        <button aria-pressed="false" data-option="vnp">VNPay Sandbox</button>
+      </div>
+      <form id="cash" method="post" action="/receipts/{{ r.id }}/pay" data-confirm="Xác nhận đã nhận tiền mặt cho {{ r }}?">
+        {{ fields() }}
+        <div class="tender"><label>Tiền khách đưa (₫)<input name="cash" required inputmode="numeric" maxlength="16" placeholder="Nhập số tiền" autocomplete="off"></label>
+        <div><span id="change-label">Tiền thừa</span><output id="change">—</output></div></div>
+        <div class="fast-cash">
+          <button type="button" data-money="{{ r.total|int }}">Vừa đủ</button>
+          {% for n in (50000,100000,200000,500000) if n>r.total %}<button type="button" data-money="{{ n }}">{{ n|vnd }}</button>{% endfor %}
+        </div>
+        <button class="qc-btn" id="take" disabled>Xác nhận đã thu tiền</button>
+      </form>
+      <form id="vnp" method="post" action="/receipts/{{ r.id }}/enable" hidden>
+        {{ fields() }}
+        {% if config_error %}<p class="notice">{{ config_error }}</p>{% else %}
+        <p>Khách có thể quét mã tại quầy{% if r.customer_id %} hoặc mở mục Đơn của tôi{% endif %} sau khi bạn bật thanh toán.</p>{% endif %}
+        <button class="qc-btn" {% if config_error %}disabled{% endif %}>Mở thanh toán VNPay Sandbox</button>
+      </form>
+      {% elif p.state=='READY' %}
+      <div class="show-qr">
+        {% if origin %}<img width="170" height="170" src="/cashier/qr/{{ r.id }}" alt="Mã QR" onerror="this.hidden=true;document.getElementById('qr-missing').hidden=false">{% endif %}
+        <div><h3>Đã mở VNPay Sandbox</h3>
+        <p id="qr-missing" hidden>Cài qrcode để hiển thị mã QR. Bạn vẫn có thể mở trang thanh toán.</p>
+        <p>{{ config_error or 'Quét mã bằng camera để mở trang thanh toán thử nghiệm.' }}</p>
+        <a class="pill" href="/vnpay/t/{{ p.ticket }}" target="_blank" rel="noopener noreferrer">Mở trang thanh toán ↗</a>
+        <form action="/receipts/{{ r.id }}/withdraw" method="post">{{ fields() }}<button class="link-danger">Đóng VNPay và đổi phương thức</button></form></div>
+      </div>
+      {% else %}
+      <div class="notice"><h3>Đang chờ VNPay xác nhận</h3>
+        <p>Mã tham chiếu <b>{{ p.ref }}</b></p>
+        <p>{{ p.started.strftime('%H:%M:%S · %d/%m/%Y') if p.started else '' }} (GMT+7)</p>
+        <p><strong>Không thu thêm tiền.</strong> Đối chiếu mã tham chiếu trên cổng merchant. Nếu giao dịch thành công, yêu cầu gửi lại IPN.</p>
+        {% if diagnostic.error %}<p role="status" style="overflow-wrap:anywhere">{{ diagnostic.error }}</p>{% endif %}
+        <form action="/receipts/{{ r.id }}/check" method="post">{{ fields() }}
+          <label for="transaction-no">Mã giao dịch VNPay (nếu có)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <input id="transaction-no" name="transaction_no" inputmode="numeric" pattern="[0-9]{1,15}" maxlength="15" value="{{ diagnostic.number or '' }}" placeholder="vnp_TransactionNo" style="max-width:100%">
+            <button>Kiểm tra giao dịch</button>
+          </div>
+        </form>
+        <details style="margin-top:14px;overflow-wrap:anywhere"><summary>Kiểm tra kết nối VNPay</summary>
+          <p>Return URL · {{ 'Đã nhận phản hồi có chữ ký hợp lệ' if diagnostic.returned else 'Chưa ghi nhận trong phiên máy chủ này' }}</p>
+          <p>IPN · {{ 'RspCode ' ~ diagnostic.ipn if diagnostic.ipn else 'Chưa ghi nhận IPN hợp lệ trong phiên máy chủ này' }}</p>
+          {% if origin %}<p>Hai địa chỉ IPN được hỗ trợ (chỉ đăng ký một)<br><code>{{ origin }}/api/v1/payments/vnpay/ipn</code><br><code>{{ origin }}/vnpay/ipn</code></p>{% endif %}
+        </details>
+      </div>
+      {% endif %}
+    </article>
+  </div>
+  {% else %}
+  <div class="cash-panel blank"><h2>Chưa có hóa đơn chờ</h2><p>Hóa đơn mới sẽ xuất hiện khi phục vụ gửi qua.</p><a class="pill" href="/cashier/history">Xem lịch sử thanh toán →</a></div>
+  {% endif %}
+</section>
 {% endblock %}
-{% block footer %}{% endblock %}

@@ -1,0 +1,38 @@
+<div class="panel editor">
+  <div class="editor-heading">
+    <div>
+      {% if r %}
+      <h2>{{ r }} <span class="channel">{{ 'Bàn ' ~ r.table_no if r.channel==ChannelEnum.IN_PLACE else 'Online' }}</span></h2>
+      <div class="customer-title">{{ r.customer_name or (r.customer.name if r.customer else 'Khách vãng lai') }}{% if r.customer %} · @{{ r.customer.username }}{% endif %}</div>
+      {% else %}<h2>Món đã chọn</h2>{% endif %}
+    </div>
+    <button id="add-dish">+ Thêm món</button>
+  </div>
+  <p id="staff-error" role="alert" hidden></p>
+  <div id="lines"></div>
+  <div class="summary">
+    <div><span id="quantity"></span><button id="restore" hidden>Hoàn tác thay đổi</button></div>
+    <div class="costs">
+      <div><span>Tiền món</span><b id="subtotal"></b></div>
+      <div><span>Phí phục vụ ({{ '%g'|format(editor.fee) }}%)</span><b id="fee"></b></div>
+      <div><strong>Tổng thanh toán</strong><strong id="total"></strong></div>
+    </div>
+  </div>
+  {% if r %}
+  <div class="decisions">
+    <button class="decline" id="reject">Từ chối</button>
+    <button class="qc-btn" id="send">Tiếp nhận và gửi cho thu ngân</button>
+  </div>
+  {% endif %}
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="editor-heading"><h2 id="picker-title">Thêm món</h2><button data-close aria-label="Đóng">×</button></div>
+    <input type="search" id="dish-search" placeholder="Tìm tên món" aria-label="Tìm tên món" autocomplete="off">
+    <div id="choices"></div>
+  </dialog>
+  <dialog id="confirm-order" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Gửi đơn cho thu ngân?</h2>
+    <p id="final-review"></p>
+    <div class="decisions"><button data-close>Kiểm tra lại</button><button class="qc-btn" id="confirm-send">Xác nhận gửi</button></div>
+  </dialog>
+</div>
+<script type="application/json" id="editor-data">{{ editor|tojson }}</script>

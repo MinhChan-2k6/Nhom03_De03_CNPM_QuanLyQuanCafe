@@ -1,0 +1,117 @@
+{% extends 'admin/master.html' %}
+{% block head_tail %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/qc-closing.css') }}">
+{% endblock %}
+{% macro signed(n) %}{{ '+' if n > 0 else '' }}{{ fmt(n) }}{% endmacro %}
+{% block body %}
+<section class="closing">
+  <div class="qc-toolbar">
+    <div><h2>Đối chiếu tồn kho</h2>
+      <small>Tồn theo sổ = Đầu ngày + Nhập − Xuất + Điều chỉnh</small>
+    </div>
+    <form method="get" class="qc-period">
+      <input type="date" class="form-control" aria-label="Ngày ghi sổ" required name="day" value="{{ day }}" max="{{ today }}">
+      <button class="btn btn-primary">Xem</button>
+    </form>
+  </div>
+  {% if rows %}
+  {% if bad %}
+    <div class="notice-stock" role="alert">
+      <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+      <div><b>Chưa thể chốt. Kiểm tra số tồn và chứng từ của {{ bad|join(', ') }}.</b>
+      <div>Kiểm kê lại trước khi lập phiếu. Chỉ xác nhận phần chênh lệch đã rõ nguyên nhân.</div></div>
+    </div>
+  {% endif %}
+  {% if day != today %}<p class="past">Ngày trước chỉ cho phép đối chiếu số đã lưu trên dòng chưa chốt. Phiếu này không thay đổi tồn hôm nay.</p>{% endif %}
+  <div class="table-responsive">
+    <table class="table table-hover ledger" aria-label="Sổ kho trong ngày">
+      <thead><tr><th>Nguyên liệu</th><th>Đầu ngày</th><th>Nhập</th><th>Xuất</th><th>Điều chỉnh</th><th>Theo sổ</th><th>Thực tế</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        {% set i = row.item %}{% set line = row.line %}
+        <tr data-item="{{ i.id }}" {% if row.mismatch %}class="mismatch"{% endif %}>
+          <td><b>{{ i.name }}</b><small>{{ i.unit or '—' }}</small></td>
+          <td>{{ fmt(line.opening) }}</td><td>{{ fmt(line.incoming) }}</td><td>{{ fmt(line.outgoing) }}</td>
+          <td>{{ signed(row.adjustment) }}</td><td>{{ fmt(row.expected) }}</td><td><b>{{ fmt(line.actual) }}</b></td>
+          <td>
+            {% if row.mismatch %}<span class="qc-tag cancel">Chênh lệch {{ signed(line.actual - row.expected) }}</span>
+            {% elif line.closed_at %}<span class="qc-tag paid">Đã chốt</span>
+            {% else %}<span class="qc-tag waiting">Chờ chốt</span>{% endif %}
+            {% if line.actual <= 0 %}<small class="text-danger">Hết hàng</small>
+            {% elif line.actual < (i.min_quantity if i.min_quantity is not none else threshold) %}<small>Sắp hết</small>{% endif %}
+          </td>
+          <td>
+            {% if row.can_adjust %}
+            <button class="btn btn-sm {{ 'btn-primary' if row.mismatch else 'btn-outline-primary' }}" type="button"
+                    data-adjust="{{ i.id }}" data-name="{{ i.name }}" data-unit="{{ i.unit or '' }}"
+                    data-version="{{ row.version }}" data-expected="{{ fmt(row.expected) }}"
+                    data-actual="{{ fmt(line.actual) }}" data-held="{{ fmt(row.held) }}"
+                    aria-haspopup="dialog" aria-label="Điều chỉnh tồn kho {{ i.name }}">Điều chỉnh</button>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="close-actions">
+    <small>Ghi sổ theo giờ Việt Nam (GMT+7). Nguyên liệu đang giữ chưa tính vào xuất.</small>
+    <form method="post">
+      <input type="hidden" name="day" value="{{ day }}">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <button class="btn btn-primary" name="action" value="close" {% if not can_close %}disabled{% endif %}>Xác nhận chốt kho</button>
+    </form>
+  </div>
+  <dialog id="stock-dialog" aria-labelledby="adjust-title" data-past="{{ 1 if day != today else 0 }}">
+    <form method="post" id="stock-form">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <input type="hidden" name="action" value="adjust">
+      <input type="hidden" name="day" value="{{ day }}">
+      <input type="hidden" name="ingredient_id"><input type="hidden" name="version">
+      <small>{{ day.strftime('%d/%m/%Y') }} · {{ current_user.name }}</small>
+      <h2 id="adjust-title">Điều chỉnh tồn kho</h2>
+      <p id="ingredient-title"></p>
+      <div class="stock-summary">
+        <div>Theo sổ<b id="book"></b></div>
+        <div>Đã ghi nhận<b id="recorded"></b></div>
+        {% if day == today %}<div>Đang giữ<b id="held"></b></div>{% endif %}
+      </div>
+      <label for="counted">Tồn kiểm kê (<span id="count-unit"></span>)</label>
+      <input id="counted" name="counted" class="form-control" required maxlength="25" inputmode="decimal"
+             aria-describedby="adjust-tip" {% if day != today %}readonly{% endif %}>
+      <small id="adjust-tip">{% if day == today %}Nhập tổng lượng đếm được, gồm cả phần đang giữ. Có thể dùng dấu phẩy hoặc dấu chấm.
+        {% else %}Chỉ xác nhận số đã ghi nhận của ngày này. Tồn hiện tại không thay đổi.{% endif %}</small>
+      <div id="adjust-preview" aria-live="polite"></div>
+      <label for="reason">Lý do điều chỉnh</label>
+      <textarea id="reason" class="form-control" rows="2" name="reason" required maxlength="300"
+                placeholder="Ví dụ, đổ 1 lon sữa khi pha chế"></textarea>
+      <label class="verify"><input type="checkbox" name="confirmed" value="yes" required> Tôi đã kiểm kê và đối chiếu chứng từ.</label>
+      <div class="actions">
+        <button class="btn btn-light" type="button" id="cancel-adjust">Hủy</button>
+        <button class="btn btn-primary" type="submit" id="save-adjust">Xác nhận điều chỉnh</button>
+      </div>
+    </form>
+  </dialog>
+  {% else %}<p>Chưa có dữ liệu ghi sổ cho ngày đã chọn.</p>{% endif %}
+  <section class="adjust-history">
+    <h2>Lịch sử điều chỉnh <small>· {{ day.strftime('%d/%m/%Y') }}</small></h2>
+    {% if history %}
+      <div class="table-responsive">
+      <table class="table" aria-label="Phiếu điều chỉnh trong ngày">
+        <thead><tr><th>Phiếu</th><th>Nguyên liệu</th><th>Sổ trước</th><th>Đã ghi nhận</th><th>Kiểm kê</th><th>Điều chỉnh sổ</th><th>Lý do</th><th>Người xác nhận</th></tr></thead>
+        <tbody>
+        {% for a in history %}
+          <tr><td>#{{ a.id }}<small>{{ a.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</small></td>
+            <td>{{ a.ingredient_name }}<small>{{ a.unit }}</small></td><td>{{ fmt(a.expected_before) }}</td>
+            <td>{{ fmt(a.actual_before) }}</td><td>{{ fmt(a.counted) }}</td><td><b>{{ signed(a.delta) }}</b></td>
+            <td class="reason">{{ a.reason }}</td><td>{{ a.manager }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}<small>Chưa có phiếu điều chỉnh trong ngày này.</small>{% endif %}
+  </section>
+</section>
+<script defer src="{{ url_for('static', filename='js/qc-closing.js') }}"></script>
+{% endblock %}

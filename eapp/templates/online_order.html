@@ -1,0 +1,43 @@
+{% extends 'layout/Base.html' %}
+{% block title %}Đơn chờ tiếp nhận{% endblock %}
+{% block content %}
+<section class="shop-page service">
+  <div class="shop-bar">
+    <h1>Đơn chờ tiếp nhận</h1>
+    <a class="refresh-list" href="/online-orders">↻ Làm mới</a>
+  </div>
+  <p id="changed" role="status" hidden></p>
+  {% if receipts %}
+  <div class="queue-layout">
+    <aside class="queue" aria-label="Đơn chờ theo thứ tự đặt">
+      {% for o in receipts %}
+      <a data-waiting="{{ o.id }}" href="?order={{ o.id }}" {% if o.id==r.id %}aria-current="true"{% endif %}>
+        <div><b>{{ o }}</b><span class="channel">{{ 'Bàn ' ~ o.table_no if o.channel==ChannelEnum.IN_PLACE else 'Online' }}</span></div>
+        <strong>{{ o.customer_name or (o.customer.name if o.customer else 'Khách vãng lai') }}</strong>
+        <div><time>{{ o.created_date.strftime('%H:%M · %d/%m') }}</time><b>{{ o.total|vnd }} ₫</b></div>
+      </a>
+      {% endfor %}
+    </aside>
+    {% include 'staff/editor.html' %}
+  </div>
+  <dialog id="reject-dialog" aria-labelledby="reject-title">
+    <form id="reject-form">
+      <h2 id="reject-title">Từ chối đơn {{ r }}</h2>
+      <p>Khách sẽ thấy lý do này trong lịch sử đơn hàng.</p>
+      <label for="reason">Lý do từ chối</label>
+      <select id="reason" required>
+        <option value="">Chọn lý do</option>
+        {% for reason in reasons %}<option>{{ reason }}</option>{% endfor %}
+        <option value="custom">Lý do khác…</option>
+      </select>
+      <textarea hidden id="custom" rows="3" maxlength="300" placeholder="Nhập lý do (tối đa 300 ký tự)" aria-label="Lý do khác"></textarea>
+      <div class="decisions">
+        <button type="button" data-close>Quay lại</button><button class="danger">Xác nhận từ chối</button>
+      </div>
+    </form>
+  </dialog>
+  {% else %}
+  <div class="panel no-orders"><h2>Chưa có đơn chờ</h2><p>Danh sách sẽ tự cập nhật khi khách gửi đơn mới.</p><a href="/">Xem thực đơn →</a></div>
+  {% endif %}
+</section>
+{% endblock %}
