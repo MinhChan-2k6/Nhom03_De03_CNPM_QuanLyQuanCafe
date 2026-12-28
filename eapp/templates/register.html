@@ -1,13 +1,17 @@
-{% extends 'layout/account.html' %}
-{% set picture = 'space' %}
-{% set heading = 'Tạo tài khoản' %}
-{% set subtitle = 'Đăng ký để đặt món với tài khoản của bạn.' %}
-{% set submit = 'Đăng ký' %}
-{% block title %}Đăng ký · {{ shop.name }} Café{% endblock %}
-{% block fields %}
-  {{ field('name','Họ và tên','Nguyễn Minh An','name',150) }}
-  {{ field('phone','Số điện thoại','0901234567','tel',12,'tel') }}
-  {{ field('password','Mật khẩu','Tối thiểu 8 ký tự','new-password',128,'password') }}
-  {{ field('confirm','Xác nhận mật khẩu','Nhập lại mật khẩu','new-password',128,'password') }}
+{% extends 'layout/Base.html' %}
+{% block title %}Đăng ký{% endblock %}
+{% block content %}
+<section class="qc-auth">
+  <h1>Đăng ký</h1>
+  {% if err_msg %}<p class="alert alert-danger" role="alert">{{ err_msg }}</p>{% endif %}
+  <form method="post" action="{{ url_for('register_process', next=request.args.get('next')) }}" enctype="multipart/form-data">
+    <label>Họ tên<input name="name" id="name" maxlength="50" autocomplete="name" value="{{ (form or {}).get('name','') }}" required></label>
+    <label>Tên đăng nhập<input name="username" id="username" maxlength="50" autocomplete="username" value="{{ (form or {}).get('username','') }}" required></label>
+    <label>Mật khẩu <small>(ít nhất 6 ký tự)</small><input type="password" maxlength="128" name="password" id="password" minlength="6" autocomplete="new-password" required></label>
+    <label>Nhập lại mật khẩu<input type="password" maxlength="128" name="confirm" id="confirm" autocomplete="new-password" required></label>
+    <label>Ảnh đại diện <small>(tùy chọn, JPG/PNG/WebP tối đa 3 MB)</small><input type="file" name="avatar" id="avatar" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="qc-btn" type="submit">Đăng ký</button>
+  </form>
+  <p>Đã có tài khoản? <a href="{{ url_for('login_view', next=request.args.get('next')) }}">Đăng nhập</a></p>
+</section>
 {% endblock %}
-{% block switch %}Đã có tài khoản? <a href="{{ url_for('login_view') }}">Đăng nhập</a>{% endblock %}

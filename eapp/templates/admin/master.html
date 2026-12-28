@@ -1,0 +1,55 @@
+{% extends admin_base_template %}
+{% block head_tail %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/qc-admin.css') }}">
+{% endblock %}
+
+{% block page_body %}
+<div class="qc-shell" lang="vi">
+  <aside class="qc-side">
+    <div class="qc-brand">
+      <a href="{{ url_for('admin.index') }}"><i class="fa fa-coffee" aria-hidden="true"></i> Quán Cafe</a>
+      <button class="btn d-lg-none" type="button" data-toggle="collapse" data-target="#qc-navigation"
+              aria-controls="qc-navigation" aria-expanded="false" aria-label="Menu quản lý"><i class="fa fa-bars"></i></button>
+    </div>
+    <nav id="qc-navigation" class="collapse d-lg-block" aria-label="Quản lý">
+      <ul class="nav flex-column">{{ layout.menu() }}</ul>
+    </nav>
+  </aside>
+  <main class="qc-main" data-view="{{ admin_view.endpoint }}">
+    <header class="qc-head">
+      <h1>{{ admin_view.name }}</h1>
+      <div class="qc-profile"><i class="fa fa-user-circle-o"></i> {{ current_user.name }}</div>
+    </header>
+    <div class="qc-body">
+      {% block messages %}{{ layout.messages() }}{% endblock %}
+      {% set render_ctx = h.resolve_ctx() %}
+      <div class="{{ 'qc-dashboard' if admin_view == admin_view.admin.index_view else 'qc-panel qc-model' }}">
+        {% block body %}{% endblock %}
+      </div>
+    </div>
+    <footer class="qc-foot"><span>Quản lý quán cafe</span><span>© Phạm Ngọc Bình - Phạm Minh Chấn</span></footer>
+  </main>
+</div>
+{% endblock %}
+
+{% block tail %}
+  {{ super() }}
+  {% if admin_view.endpoint in ['ingredient','product'] %}
+  <script>
+    // Cấu hình widget chỉnh sửa tại dòng trước khi Flask-Admin khởi tạo.
+    $('.col-min_quantity a[data-role="x-editable"]').attr('data-emptytext', 'Ngưỡng chung');
+    $('.col-quantity a, .col-min_quantity a, .col-active a').on('save', function () {
+      window.location.reload();
+    });
+    $(function () {
+      const money = new Intl.NumberFormat('vi-VN');
+      $('.col-price a[data-role="x-editable"]').each(function () {
+        const show = value => { this.textContent = value === '' ? '—' : money.format(value); };
+        show(this.dataset.value);
+        $(this).on('save', (_, data) => requestAnimationFrame(() => show(data.newValue)));
+      });
+    });
+  </script>
+  {% endif %}
+{% endblock %}

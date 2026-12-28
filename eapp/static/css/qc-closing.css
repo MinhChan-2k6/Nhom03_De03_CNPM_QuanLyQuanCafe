@@ -1,0 +1,29 @@
+.closing .qc-period input.form-control { width:156px; }
+.closing .qc-toolbar,.closing .past { margin-bottom:18px; }
+.closing .notice-stock { display:flex; gap:12px; padding:14px 16px; margin-bottom:18px; color:#78470b; background:#fff7e8; border:1px solid #f2d7ab; border-radius:8px; }
+.closing .notice-stock i { margin-top:4px; }
+.closing .table :is(th,td) { padding:12px 10px; }
+.closing .ledger :is(th,td):nth-child(n+2):nth-child(-n+7) { text-align:right; }
+.closing .mismatch { background:#fffaf3; }
+.closing td small { display:block; margin-top:4px; }
+.closing .table .reason { white-space:normal; overflow-wrap:anywhere; min-width:140px; }
+.closing .close-actions,.closing .actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-top:18px; }
+.closing .adjust-history { margin-top:24px; padding-top:20px; border-top:1px solid var(--line); }
+.closing .adjust-history h2 { margin-bottom:12px; }
+#stock-dialog { color:var(--ink); width:min(500px,94vw); max-height:94vh; overflow:auto; padding:24px; border:none; border-radius:14px; box-shadow:0 24px 60px #10284936; }
+#stock-dialog::backdrop { background:rgba(15,30,57,.46); }
+#stock-dialog h2 { font-size:22px; margin:5px 0; }
+#ingredient-title { font-weight:600; color:var(--accent); font-size:16px; margin:0 0 15px; overflow-wrap:anywhere; }
+.stock-summary { display:flex; flex-wrap:wrap; border-radius:8px; background:#f1f5fb; padding:13px; gap:10px; margin-bottom:14px; }
+.stock-summary div { flex:1; font-size:13px; color:var(--muted); min-width:100px; overflow-wrap:anywhere; }
+.stock-summary b { display:block; margin-top:3px; font-size:18px; color:var(--ink); }
+#adjust-tip { display:block; margin:5px 0 12px; }
+#adjust-preview { background:#e5f6f0; color:#135e4a; padding:9px 12px; border-radius:6px; margin-bottom:14px; font-weight:600; }
+#adjust-preview.invalid { background:#fff3dc; color:#815016; }
+#stock-dialog .verify { font-weight:400; display:flex; align-items:baseline; gap:8px; margin:14px 0; }
+#stock-dialog .actions { justify-content:flex-end; }
+@media (max-width:640px) {
+  #stock-dialog { padding:16px; }
+  .closing .table .reason { min-width:120px; }
+  .closing .ledger :is(th,td) { padding:10px 7px; }
+}

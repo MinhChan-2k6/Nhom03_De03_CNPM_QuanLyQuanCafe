@@ -1,0 +1,23 @@
+{% extends 'layout/Base.html' %}
+{% block title %}Thực đơn{% endblock %}
+{% block content %}
+<section class="shop-page menu-page">
+  <div class="shop-bar">
+    <h1>Thực đơn</h1>
+    {% if staff_view %}<a class="go-draft" href="/cart">Lập đơn tại bàn →</a>{% endif %}
+    <form action="{{ url_for(request.endpoint) }}" role="search">
+      {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+      <input type="search" name="kw" aria-label="Tên món" placeholder="Bạn muốn dùng gì?" value="{{ kw }}" maxlength="100">
+      <button>Tìm</button>
+    </form>
+  </div>
+  <nav class="filters" aria-label="Loại món">
+    {% for name in [''] + tabs %}
+    <a href="{{ url_for(request.endpoint,group=name or none,kw=kw or none) }}" {% if group==name %}aria-current="page"{% endif %}>{{ name or 'Tất cả' }}</a>
+    {% endfor %}
+  </nav>
+  {% if kw %}<p>{{ count }} kết quả cho “{{ kw }}” · <a href="{{ url_for(request.endpoint, group=group or none) }}">Xóa tìm kiếm</a></p>{% endif %}
+  <div id="menu-results">{% include 'customer/items.html' %}</div>
+  <div id="cart-note" role="status" hidden></div>
+</section>
+{% endblock %}

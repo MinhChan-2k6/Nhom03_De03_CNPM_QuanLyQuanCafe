@@ -1,0 +1,45 @@
+{% extends 'layout/Base.html' %}
+{% block title %}Giỏ món{% endblock %}
+{% block content %}
+<section class="shop-page">
+  <div class="shop-bar"><h1>Giỏ món</h1><a href="/order">← Chọn thêm món</a></div>
+  {% if session.order_cart %}
+  {% if problem %}<p role="alert" class="alert alert-warning">{{ problem }} <a href="/order/cart">Kiểm tra lại</a></p>{% endif %}
+  <div class="basket">
+    <div>
+      {% for c in session.order_cart.values() %}
+      <div class="basket-row" data-id="{{ c.id }}">
+        <div><strong>{{ c.name }}</strong><small>{{ c.price|vnd }} ₫</small></div>
+        <div class="qty">
+          <button data-step="-1" aria-label="Giảm {{ c.name }}" {% if c.quantity==1 %}disabled{% endif %}>−</button>
+          <span>{{ c.quantity }}</span>
+          <button {% if problem or order_carts.total_quantity >= max_items %}disabled{% endif %} data-step="1" aria-label="Tăng {{ c.name }}">+</button>
+        </div>
+        <strong>{{ (c.price*c.quantity)|vnd }} ₫</strong>
+        <button data-remove aria-label="Bỏ {{ c.name }}">Bỏ</button>
+      </div>
+      {% endfor %}
+      <p>{{ order_carts.total_quantity }} / {{ max_items }} món</p>
+    </div>
+    <aside>
+      <p>Tiền món <b>{{ bill.subtotal|vnd }} ₫</b></p>
+      <p>Phí phục vụ ({{ '%g'|format(bill.fee_percent) }}%) <b>{{ bill.fee|vnd }} ₫</b></p>
+      <p>Tổng thanh toán <b>{{ bill.total|vnd }} ₫</b></p>
+      {% if not current_user.is_authenticated %}
+        <small>Đăng nhập để tiếp tục. Giỏ món của bạn sẽ được giữ lại.</small>
+        <a class="qc-btn" href="{{ url_for('login_view',next='/order/cart') }}">Đăng nhập để thanh toán</a>
+      {% else %}
+        <form id="send-cart" data-total="{{ bill.total }}">
+          <label>Hình thức gọi món
+            <select name="channel"><option value="online">Đặt online</option><option value="in_place">Tại quán</option></select>
+          </label>
+          <label hidden>Số bàn<input type="number" name="table_no" min="1" max="2147483647"></label>
+          <small>Quán tiếp nhận đơn trước. Bạn thanh toán tại quầy thu ngân.</small>
+          <button class="qc-btn" {% if problem %}disabled{% endif %}>Gửi yêu cầu gọi món</button>
+        </form>
+      {% endif %}
+    </aside>
+  </div>
+  {% else %}<p>Giỏ món đang trống.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,434 @@
+{
+  "ingredient": [
+    {
+      "name": "Cà phê (mẫu)",
+      "unit": "g",
+      "quantity": 19814.0,
+      "min_quantity": null,
+      "id": 1
+    },
+    {
+      "name": "Sữa (mẫu)",
+      "unit": "ml",
+      "quantity": 19000.0,
+      "min_quantity": null,
+      "id": 2
+    },
+    {
+      "name": "Matcha (mẫu)",
+      "unit": "g",
+      "quantity": 19976.0,
+      "min_quantity": null,
+      "id": 3
+    },
+    {
+      "name": "Ca cao (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 4
+    },
+    {
+      "name": "Cốt dừa (mẫu)",
+      "unit": "ml",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 5
+    },
+    {
+      "name": "Kem muối (mẫu)",
+      "unit": "g",
+      "quantity": 19790.0,
+      "min_quantity": null,
+      "id": 6
+    },
+    {
+      "name": "Trà (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 7
+    },
+    {
+      "name": "Đào (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 8
+    },
+    {
+      "name": "Bạc hà (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 9
+    },
+    {
+      "name": "Atisô đỏ (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 10
+    },
+    {
+      "name": "Chanh (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 11
+    },
+    {
+      "name": "Trân châu (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 12
+    },
+    {
+      "name": "Cam (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 13
+    },
+    {
+      "name": "Dâu (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 14
+    },
+    {
+      "name": "Bơ (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 15
+    },
+    {
+      "name": "Xoài (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 16
+    },
+    {
+      "name": "Bánh sừng bò bơ (mẫu)",
+      "unit": "cái",
+      "quantity": 50.0,
+      "min_quantity": null,
+      "id": 17
+    },
+    {
+      "name": "Cheesecake việt quất (mẫu)",
+      "unit": "miếng",
+      "quantity": 40.0,
+      "min_quantity": null,
+      "id": 18
+    },
+    {
+      "name": "Tiramisu ca cao (mẫu)",
+      "unit": "miếng",
+      "quantity": 50.0,
+      "min_quantity": null,
+      "id": 19
+    },
+    {
+      "name": "Brownie sô cô la (mẫu)",
+      "unit": "miếng",
+      "quantity": 50.0,
+      "min_quantity": null,
+      "id": 20
+    },
+    {
+      "name": "Cookie chocolate chip (mẫu)",
+      "unit": "cái",
+      "quantity": 50.0,
+      "min_quantity": null,
+      "id": 21
+    },
+    {
+      "name": "Khoai tây (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 22
+    },
+    {
+      "name": "Bánh mì (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 23
+    },
+    {
+      "name": "Thịt gà (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 24
+    },
+    {
+      "name": "Waffle (mẫu)",
+      "unit": "g",
+      "quantity": 20000.0,
+      "min_quantity": null,
+      "id": 25
+    }
+  ],
+  "recipe": [
+    {
+      "product_id": 4,
+      "ingredient_id": 1,
+      "quantity": 25.0,
+      "id": 1
+    },
+    {
+      "product_id": 5,
+      "ingredient_id": 1,
+      "quantity": 18.0,
+      "id": 2
+    },
+    {
+      "product_id": 5,
+      "ingredient_id": 2,
+      "quantity": 120.0,
+      "id": 3
+    },
+    {
+      "product_id": 6,
+      "ingredient_id": 1,
+      "quantity": 18.0,
+      "id": 4
+    },
+    {
+      "product_id": 6,
+      "ingredient_id": 2,
+      "quantity": 100.0,
+      "id": 5
+    },
+    {
+      "product_id": 7,
+      "ingredient_id": 1,
+      "quantity": 18.0,
+      "id": 6
+    },
+    {
+      "product_id": 8,
+      "ingredient_id": 3,
+      "quantity": 4.0,
+      "id": 7
+    },
+    {
+      "product_id": 8,
+      "ingredient_id": 2,
+      "quantity": 150.0,
+      "id": 8
+    },
+    {
+      "product_id": 9,
+      "ingredient_id": 1,
+      "quantity": 18.0,
+      "id": 9
+    },
+    {
+      "product_id": 9,
+      "ingredient_id": 2,
+      "quantity": 100.0,
+      "id": 10
+    },
+    {
+      "product_id": 9,
+      "ingredient_id": 4,
+      "quantity": 15.0,
+      "id": 11
+    },
+    {
+      "product_id": 10,
+      "ingredient_id": 1,
+      "quantity": 20.0,
+      "id": 12
+    },
+    {
+      "product_id": 10,
+      "ingredient_id": 5,
+      "quantity": 80.0,
+      "id": 13
+    },
+    {
+      "product_id": 11,
+      "ingredient_id": 1,
+      "quantity": 25.0,
+      "id": 14
+    },
+    {
+      "product_id": 11,
+      "ingredient_id": 6,
+      "quantity": 35.0,
+      "id": 15
+    },
+    {
+      "product_id": 12,
+      "ingredient_id": 7,
+      "quantity": 6.0,
+      "id": 16
+    },
+    {
+      "product_id": 12,
+      "ingredient_id": 8,
+      "quantity": 50.0,
+      "id": 17
+    },
+    {
+      "product_id": 12,
+      "ingredient_id": 9,
+      "quantity": 2.0,
+      "id": 18
+    },
+    {
+      "product_id": 13,
+      "ingredient_id": 10,
+      "quantity": 8.0,
+      "id": 19
+    },
+    {
+      "product_id": 14,
+      "ingredient_id": 7,
+      "quantity": 6.0,
+      "id": 20
+    },
+    {
+      "product_id": 14,
+      "ingredient_id": 11,
+      "quantity": 30.0,
+      "id": 21
+    },
+    {
+      "product_id": 14,
+      "ingredient_id": 9,
+      "quantity": 2.0,
+      "id": 22
+    },
+    {
+      "product_id": 15,
+      "ingredient_id": 7,
+      "quantity": 6.0,
+      "id": 23
+    },
+    {
+      "product_id": 15,
+      "ingredient_id": 2,
+      "quantity": 100.0,
+      "id": 24
+    },
+    {
+      "product_id": 15,
+      "ingredient_id": 12,
+      "quantity": 40.0,
+      "id": 25
+    },
+    {
+      "product_id": 16,
+      "ingredient_id": 13,
+      "quantity": 350.0,
+      "id": 26
+    },
+    {
+      "product_id": 17,
+      "ingredient_id": 14,
+      "quantity": 140.0,
+      "id": 27
+    },
+    {
+      "product_id": 17,
+      "ingredient_id": 2,
+      "quantity": 60.0,
+      "id": 28
+    },
+    {
+      "product_id": 18,
+      "ingredient_id": 15,
+      "quantity": 150.0,
+      "id": 29
+    },
+    {
+      "product_id": 18,
+      "ingredient_id": 2,
+      "quantity": 60.0,
+      "id": 30
+    },
+    {
+      "product_id": 19,
+      "ingredient_id": 16,
+      "quantity": 180.0,
+      "id": 31
+    },
+    {
+      "product_id": 19,
+      "ingredient_id": 2,
+      "quantity": 60.0,
+      "id": 32
+    },
+    {
+      "product_id": 20,
+      "ingredient_id": 17,
+      "quantity": 1.0,
+      "id": 33
+    },
+    {
+      "product_id": 21,
+      "ingredient_id": 18,
+      "quantity": 1.0,
+      "id": 34
+    },
+    {
+      "product_id": 22,
+      "ingredient_id": 19,
+      "quantity": 1.0,
+      "id": 35
+    },
+    {
+      "product_id": 23,
+      "ingredient_id": 20,
+      "quantity": 1.0,
+      "id": 36
+    },
+    {
+      "product_id": 24,
+      "ingredient_id": 21,
+      "quantity": 1.0,
+      "id": 37
+    },
+    {
+      "product_id": 25,
+      "ingredient_id": 22,
+      "quantity": 180.0,
+      "id": 38
+    },
+    {
+      "product_id": 26,
+      "ingredient_id": 23,
+      "quantity": 80.0,
+      "id": 39
+    },
+    {
+      "product_id": 26,
+      "ingredient_id": 24,
+      "quantity": 90.0,
+      "id": 40
+    },
+    {
+      "product_id": 27,
+      "ingredient_id": 25,
+      "quantity": 100.0,
+      "id": 41
+    },
+    {
+      "product_id": 27,
+      "ingredient_id": 14,
+      "quantity": 40.0,
+      "id": 42
+    }
+  ],
+  "stock_import": []
+}

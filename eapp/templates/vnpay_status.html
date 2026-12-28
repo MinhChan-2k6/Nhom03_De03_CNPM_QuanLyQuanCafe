@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quán Cafe · VNPay Sandbox</title>
+  {% if p.state=='PROCESSING' and not problem %}<meta http-equiv="refresh" content="8">{% endif %}
+  <link rel="stylesheet" href="/static/cafe/site.css"><link rel="stylesheet" href="/static/cafe/cashier.css">
+</head>
+<body class="qc-site qc-public cash-site">
+<main class="qc-main qc-wrap"><section class="cash-panel standalone">
+  <h1>Quán Cafe</h1>
+  <p>VNPay Sandbox · HD{{ '%05d'|format(p.receipt_id) }}</p>
+  <h2>{{ p.amount|vnd }} ₫</h2>
+  {% if problem %}<p>Không thể mở giao dịch. Hãy tải lại để kiểm tra trạng thái.</p><a class="pill" href="{{ request.path }}">Tải lại</a>
+  {% elif p.state=='READY' %}<p>Đây là môi trường thử nghiệm. Chỉ sử dụng thẻ test.</p>
+    <form method="post"><input type="hidden" name="csrf" value="{{ session.gateway_csrf }}"><button class="qc-btn">Thanh toán bằng VNPay Sandbox</button></form>
+  {% elif p.state=='PAID' %}<p>Thanh toán thành công. Cảm ơn bạn!</p>
+  {% elif p.state=='PROCESSING' %}<p>Đang xác minh giao dịch. Không thanh toán lại. Hãy báo thu ngân nếu chưa thấy kết quả.</p>
+  {% else %}<p>Liên kết đã đóng hoặc giao dịch không thành công. Vui lòng liên hệ thu ngân.</p>{% endif %}
+  {% if p.state!='READY' %}<small>{{ p.ref }}</small><p>Bạn có thể đóng thẻ này để quay lại quán.</p>{% endif %}
+</section></main>
+</body></html>

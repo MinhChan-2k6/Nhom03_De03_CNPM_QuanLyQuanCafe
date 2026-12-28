@@ -1,25 +1,4 @@
-<footer id="contact">
-  <div class="wrap">
-    <div>
-      <a class="brand" href="#top"><svg><use href="#cup"/></svg>{{ shop.name }}<small>CAFÉ</small></a>
-      <p>Cà phê &amp; bánh ngọt</p>
-    </div>
-    <div>
-      <b><svg aria-hidden="true"><use href="#loc"/></svg>Liên hệ</b>
-      <p>
-        <a href="mailto:{{ shop.email }}">{{ shop.email }}</a><br>
-        <a href="tel:{{ shop.phone }}">{{ shop.phone }}</a><br>
-        {{ shop.address }}
-      </p>
-    </div>
-    <div>
-      <b><svg aria-hidden="true"><use href="#clock"/></svg>Giờ mở cửa</b>
-      <p>
-        {% for days, hours in shop.hours %}
-          {{ days }} · {{ hours }}{% if not loop.last %}<br>{% endif %}
-        {% endfor %}
-      </p>
-    </div>
-    <a href="#top" aria-label="Về đầu trang">↑</a>
-  </div>
+<footer class="qc-foot">
+  <h5>Quản lý quán cafe</h5>
+  <p>© Phạm Ngọc Bình - Phạm Minh Chấn</p>
 </footer>

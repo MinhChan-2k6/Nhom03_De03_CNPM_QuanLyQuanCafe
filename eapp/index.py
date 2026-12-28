@@ -1,314 +1,496 @@
-import re
 import secrets
-
-import click
-from flask import flash, redirect, url_for, jsonify, render_template, request, session
-from flask_login import current_user, login_user, logout_user
-from sqlalchemy import text
+from flask import abort, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import RequestEntityTooLarge
+from functools import wraps
 
-from eapp import admin, app, dao, db, login, models, utils
-from eapp.menu import PRODUCTS, SHOP
-from eapp.service import service, seed_server
+from flask import render_template, request, redirect, flash, session, jsonify, url_for
+from flask_login import login_user, logout_user, login_required, current_user
 
-from eapp.cashier import cashier, seed_cashier, seed_stock
-
-from eapp.manager import manager, seed_manager
-
-from eapp.vnpay import payments
-from eapp.database import failure_detail
-app.register_blueprint(payments)
-app.register_blueprint(manager)
-app.cli.add_command(seed_manager)
-app.register_blueprint(cashier)
-app.cli.add_command(seed_cashier)
-app.cli.add_command(seed_stock)
-app.register_blueprint(service)
-app.cli.add_command(seed_server)
+from eapp import app, login, dao, utils, db, customer, staff, checkout, stock
+from eapp.models import UserRoleEnum, ChannelEnum, ReceiptStatusEnum
 
 
-@login.user_loader
-def load_user(user_id):
-    if user_id.isdecimal():
-        return dao.active_account(int(user_id))
-    return None
+app.register_blueprint(checkout.gateway)
+app.secret_key = customer.session_secret(app)
+login.login_message = 'Vui lòng đăng nhập để tiếp tục.'
 
 
-@app.cli.command("seed-menu")
-def seed_menu():
-    """Thêm chín món khi bảng mon đang trống."""
-    try:
-        click.echo("Đã thêm 9 món." if dao.seed_menu() else "Bảng món đã có dữ liệu. Giữ nguyên.")
-    except SQLAlchemyError as exc:
-        db.session.rollback()
-        raise click.ClickException("Kiểm tra .env và chạy python -m eapp.models trước.") from exc
+def home_by_role(user):
+    if user.user_role == UserRoleEnum.ADMIN:
+        return '/admin'
+    if user.user_role == UserRoleEnum.CASHIER:
+        return '/cashier'
+    if user.user_role == UserRoleEnum.CUSTOMER:
+        return '/order'
+    return '/'
+
+def roles_required(*roles):
+    def wrapper(f):
+        @wraps(f)
+        def decorated(*args,**kwargs):
+            if current_user.user_role not in roles:
+                if request.path.startswith('/api/'):
+                    return jsonify({'err_msg': 'Bạn không có quyền thực hiện chức năng này!'}), 403
+
+                flash('Bạn không có quyền truy cập chức năng này!', 'danger')
+                return redirect(home_by_role(current_user))
+            return f(*args, **kwargs)
+        return login_required(decorated)
+    return wrapper
+
+def customer_or_guest(view):
+    """Cho phép xem và sửa giỏ trước khi đăng nhập."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if current_user.is_authenticated and current_user.user_role != UserRoleEnum.CUSTOMER:
+            if request.path.startswith('/api/'):
+                return jsonify(err_msg='Chỉ khách hàng được đặt món.'), 403
+            return redirect(home_by_role(current_user))
+        return view(*args, **kwargs)
+    return wrapped
 
 
-@app.cli.command("seed-admin")
-@click.password_option(prompt="Mật khẩu cho tài khoản admin")
-def seed_admin(password):
-    """Tạo tài khoản quản lý admin theo yêu cầu; không ghi đè tài khoản cũ."""
-    try:
-        created = dao.create_admin(password)
-    except ValueError as exc:
-        raise click.ClickException(str(exc)) from exc
-    except SQLAlchemyError as exc:
-        db.session.rollback()
-        raise click.ClickException(failure_detail(exc)) from None
-    click.echo("Đã tạo tài khoản quản lý admin." if created
-               else "Tài khoản quản lý admin đã tồn tại với mật khẩu này.")
+@app.template_filter('vnd')
+def vnd_filter(value):
+    return '{:,}'.format(int(value or 0)).replace(',', '.')
 
-
-@app.route("/")
+@app.route('/')
 def index():
-    if current_user.is_authenticated and current_user.ma_vt != "KH":
-        return account_home()
-    session.setdefault("csrf", secrets.token_hex(24))
-    return render_template("index.html", shop=SHOP)
+    # Giữ URL thực đơn của phục vụ và không tải dữ liệu nội bộ cho khách.
+    if not current_user.is_authenticated or current_user.user_role == UserRoleEnum.CUSTOMER:
+        return render_template('home.html')
+    if current_user.user_role != UserRoleEnum.STAFF:
+        return redirect(home_by_role(current_user))
+
+    context = customer.menu_page()
+    template = 'customer/items.html' if request.args.get('partial') == '1' else 'index.html'
+    return render_template(template, **context)
 
 
-def account_home():
-    home = {"KH": "customer_menu", "PV": "service.order", "TN": "cashier.desk", "QL": "manager.dashboard"}
-    return redirect(url_for(home.get(current_user.ma_vt, "index")))
+def staff_action(fn):
+    @wraps(fn)
+    @roles_required(UserRoleEnum.STAFF)
+    def execute(*args, **kwargs):
+        if not session.get('staff_csrf') or request.headers.get('X-Staff-Token') != session['staff_csrf']:
+            return jsonify(err_msg='Phiên đã thay đổi. Vui lòng tải lại trang.'), 403
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(err_msg='Dữ liệu không hợp lệ.'), 400
+        try:
+            return fn(data, *args, **kwargs)
+        except ValueError as exc:
+            db.session.rollback()
+            return jsonify(err_msg=str(exc)), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.exception('Không lưu được đơn phục vụ')
+            return jsonify(err_msg='Không lưu được thay đổi. Hãy tải lại để kiểm tra đơn.'), 409
+    return execute
 
 
-@app.get("/menu")
-def customer_menu():
-    if not current_user.is_authenticated:
-        return redirect(url_for("login_view"))
-    if current_user.ma_vt != "KH":
-        return redirect(url_for("index"))
-    session.setdefault("csrf", secrets.token_hex(24))
-    return render_template("menu.html", shop=SHOP)
+@app.post('/api/carts')
+@staff_action
+def add_to_cart(data):
+    pid = data.get('id')
+    if type(pid) is not int or not 1 <= pid <= 2147483647:
+        raise ValueError('Món không hợp lệ.')
+    p = dao.get_product_by_id(pid)
+    if not p or not p.active:
+        raise ValueError('Món đã ngừng bán.')
+    cart = dict(session.get('cart', {}))
+    if utils.count_cart(cart)['total_quantity'] >= dao.get_max_items():
+        raise ValueError(f'Mỗi hóa đơn tối đa {dao.get_max_items()} món.')
+    qty = cart.get(str(pid), {}).get('quantity', 0)
+    cart[str(pid)] = dict(id=pid, name=p.name, price=p.price, quantity=qty+1)
+    stock.check(stock.quantities(cart), internal=True)
+    session['cart'] = cart
+    session.setdefault('draft_id', secrets.token_hex(24))
+    return jsonify(utils.count_cart(cart))
 
 
-PHONE_PATTERN = r"(?:0|[+]84)[35789][0-9]{8}"
-PHONE_ERROR = "Nhập số di động Việt Nam, ví dụ 0901234567 hoặc +84901234567."
+@app.put('/api/carts')
+@staff_action
+def save_staff_draft(data):
+    staff.check_draft(data)
+    cart, _ = staff.validate_lines(data, allow_empty=True)
+    return validate_edit(cart, stock.quantities(session.get('cart', {})), save=True)
 
 
-def submitted_phone():
-    value = request.form.get("phone", "").strip()
-    if re.fullmatch(PHONE_PATTERN, value):
-        return "0" + value[-9:]
-    return None
+def validate_edit(cart, previous, save=False):
+    counts = stock.quantities(cart)
+    problem = stock.warning(counts, internal=True)
+    # Cho giảm dần/xóa từng dòng khi đơn cũ thiếu nhiều nguyên liệu cùng lúc.
+    if problem and any(q > previous.get(pid, 0) for pid, q in counts.items()):
+        raise ValueError(problem)
+    if save:
+        session['cart'] = cart
+    return jsonify(**utils.count_cart(cart), problem=problem)
 
 
-def auth_page(template, errors=None, status=200):
-    session.setdefault("csrf", secrets.token_hex(24))
-    return render_template(template, shop=SHOP, phone_pattern=PHONE_PATTERN, errors=errors or {}), status
+@app.post('/api/staff/preview/<int:rid>')
+@staff_action
+def preview_edit(data, rid):
+    r = dao.get_receipt(rid)
+    if not r or r.status != ReceiptStatusEnum.WAITING:
+        raise ValueError('Đơn không còn chờ tiếp nhận.')
+    cart, _ = staff.validate_lines(data, r, allow_empty=True)
+    return validate_edit(cart, {line.product_id: line.quantity for line in r.details})
 
 
-def valid_token():
-    expected = session.get("csrf")
-    return bool(expected) and secrets.compare_digest(
-        expected.encode(), request.form.get("csrf", "").encode())
+@app.get('/cart')
+@roles_required(UserRoleEnum.STAFF)
+def cart_view():
+    old = session.get('cart', {})
+    cart = dao.refresh_cart(old)
+    if old != cart:
+        flash('Thực đơn đã thay đổi. Hãy kiểm tra lại món và giá.', 'warning')
+    session['cart'] = cart
+    return render_template('cart.html', editor=staff.editor())
 
 
-@app.route("/login", methods=["GET", "POST"])
-def login_view():
-    if request.args.get("checkout")=="online":
-        session["checkout_mode"]="ONLINE"
-    if current_user.is_authenticated:
-        if current_user.ma_vt=="KH" and session.pop("checkout_mode",None)=="ONLINE":
-            return redirect(url_for("customer_menu",checkout="online"))
-        return account_home()
-    if request.method == "GET":
-        return auth_page("login.html")
-    if not valid_token():
-        return auth_page("login.html", {"form": "Phiên đã hết hạn. Vui lòng thử lại."}, 403)
-    password = request.form.get("password", "")
-    # Giữ tương thích với form /login cũ gửi trường phone.
-    raw = request.form.get("identifier", request.form.get("phone", "")).strip()
-    if raw.casefold() == "admin":
-        identifier = "admin"
-    elif re.fullmatch(PHONE_PATTERN, raw):
-        identifier = "0" + raw[-9:]
+@app.post('/api/staff/customer')
+@staff_action
+def verify_customer(data):
+    session.pop('verified_customer', None)
+    account = staff.identify(staff.lookup(data.get('username')))
+    session['verified_customer'] = account
+    return jsonify(name=account['name'], username=account['username'])
+
+
+@app.post('/api/receipts')
+@staff_action
+def create_receipt(data):
+    staff.ensure_decisions()
+    r = staff.create_order(data)
+    flash(f'Đã lập đơn {r} · Bàn {r.table_no} và gửi cho thu ngân.', 'success')
+    return jsonify(status=200, receipt_id=r.id, redirect='/cart')
+
+
+@app.get('/online-orders')
+@roles_required(UserRoleEnum.STAFF)
+def online_orders_view():
+    if request.args.get('check'):
+        return jsonify(ids=dao.waiting_ids())
+    receipts = dao.load_waiting_receipts()
+    selected = request.args.get('order', type=int)
+    current = next((r for r in receipts if r.id == selected), None)
+    if selected and not current:
+        flash('Đơn đã được xử lý hoặc không còn chờ tiếp nhận.', 'warning')
+    if not current and receipts:
+        current = receipts[0]
+    return render_template('online_order.html', receipts=receipts, r=current,
+                           editor=staff.editor(current) if current else None, reasons=staff.REASONS)
+
+
+@app.post('/online-orders/<int:receipt_id>/<action>')
+@staff_action
+def process_online_order(data, receipt_id, action):
+    staff.ensure_decisions()
+    r = staff.decide(receipt_id, action, data)
+    if action == 'accept':
+        flash(f'Đã tiếp nhận {r} và gửi cho thu ngân.', 'success')
     else:
-        return auth_page("login.html", {"identifier":
-            "Nhập số điện thoại Việt Nam hợp lệ hoặc tên đăng nhập admin."}, 400)
-    if not password or len(password) > 128:
-        return auth_page("login.html", {"form": "Vui lòng nhập mật khẩu."}, 400)
+        flash(f'Đã từ chối {r}. Khách có thể xem lý do trong lịch sử đơn.', 'warning')
+    return jsonify(status=200, redirect='/online-orders')
+
+
+@app.route('/order')
+@customer_or_guest
+def customer_menu():
+    context = customer.menu_page()
+    template = 'customer/items.html' if request.args.get('partial') == '1' else 'customer/menu.html'
+    return render_template(template, **context)
+
+
+@app.route('/api/order/carts', methods=['post'])
+@customer_or_guest
+def add_to_order_cart():
+    cart = {k: dict(v) for k, v in session.get('order_cart', {}).items()}
+
+    body = request.get_json(silent=True)
+    mid = body.get('id') if isinstance(body, dict) else None
+    if type(mid) is not int or not 0 < mid < 2**31:
+        return jsonify(err_msg='Mã món không hợp lệ.'), 400
+    product = dao.get_product_by_id(mid)
+    if not product or not product.active:
+        return jsonify({'err_msg': 'Món không tồn tại hoặc đã ngừng bán!'}), 404
+
+    max_items = dao.get_max_items()
+    if utils.count_cart(cart)['total_quantity'] + 1 > max_items:
+        return jsonify({'err_msg': f'Mỗi đơn tối đa {max_items} món!'}), 400
+
+    id = str(product.id)
+    if id in cart:
+        cart[id]['quantity'] += 1
+    else:
+        cart[id] = {'id': product.id, 'name': product.name, 'price': product.price, 'quantity': 1}
+
     try:
-        account = dao.authenticate(identifier, password)
+        stock.check(stock.quantities(cart), focus=mid)
+    except ValueError as exc:
+        return jsonify(err_msg=str(exc)), 400
+    session['order_cart'] = cart
+    return jsonify(utils.count_cart(cart))
+
+@app.route('/api/order/carts/<id>', methods=['put'])
+@customer_or_guest
+def update_order_cart(id):
+    cart = session.get('order_cart')
+
+    if cart and id in cart:
+        body = request.get_json(silent=True)
+        quantity = body.get('quantity') if isinstance(body, dict) else None
+        if type(quantity) is not int or quantity < 1:
+            return jsonify({'err_msg': 'Số lượng không hợp lệ!'}), 400
+
+        max_items = dao.get_max_items()
+        total = utils.count_cart(cart)['total_quantity'] - cart[id]['quantity'] + quantity
+        if total > max_items and quantity >= cart[id]['quantity']:
+            return jsonify({'err_msg': f'Mỗi đơn tối đa {max_items} món!'}), 400
+
+        counts = stock.quantities(cart)
+        counts[int(id)] = quantity
+        if quantity >= cart[id]['quantity']:
+            try:
+                stock.check(counts, focus=int(id))
+            except ValueError as exc:
+                return jsonify(err_msg=str(exc)), 400
+        cart[id]['quantity'] = quantity
+        session['order_cart'] = cart
+
+    return jsonify(utils.count_cart(cart))
+
+@app.route('/api/order/carts/<id>', methods=['delete'])
+@customer_or_guest
+def delete_order_cart(id):
+    cart = session.get('order_cart')
+
+    if cart and id in cart:
+        del cart[id]
+        session['order_cart'] = cart
+
+    return jsonify(utils.count_cart(cart))
+
+@app.route('/order/cart')
+@customer_or_guest
+def customer_cart_view():
+    old = session.get('order_cart') or {}
+    cart = dao.refresh_cart(old)
+    for key in old.keys() - cart.keys():
+        cart[key] = old[key]
+    if old != cart:
+        flash('Thông tin món đã thay đổi. Vui lòng kiểm tra giỏ trước khi gửi.', 'warning')
+    session['order_cart'] = cart
+
+    bill = dao.cal_bill(utils.count_cart(cart)['total_amount'])
+    counts = stock.quantities(cart)
+    problem = stock.warning(counts)
+    limit = dao.get_max_items()
+    if sum(counts.values()) > limit:
+        problem = f'Mỗi đơn tối đa {limit} món. Vui lòng giảm số lượng.'
+    return render_template('customer/cart.html', bill=bill, max_items=limit, problem=problem)
+
+@app.route('/api/order/submit', methods=['post'])
+@roles_required(UserRoleEnum.CUSTOMER)
+def submit_order():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(err_msg='Yêu cầu gọi món không hợp lệ.'), 400
+    channel = body.get('channel', 'online')
+    table = None
+    if channel not in ('online','in_place'):
+        return jsonify(err_msg='Hình thức đặt món không hợp lệ.'), 400
+    if channel == 'in_place':
+        table = body.get('table_no')
+        if type(table) is not int or not 0 < table < 2**31:
+            return jsonify(err_msg='Vui lòng nhập số bàn hợp lệ.'), 400
+    try:
+        dao.add_customer_order(session.get('order_cart'), current_user, table, body.get('total'))
+    except ValueError as ex:
+        db.session.rollback()
+        return {'status': 400, 'err_msg': str(ex)}, 400
     except SQLAlchemyError:
         db.session.rollback()
-        return auth_page("login.html", {"form": "Chưa thể đăng nhập. Vui lòng thử lại sau."}, 503)
-    if not account:
-        return auth_page("login.html", {"form": "Thông tin đăng nhập chưa đúng hoặc tài khoản đã bị khóa."}, 401)
-    cart = session.get("cart", {})
-    owner = session.get("order_owner")
-    checkout_mode = session.get("checkout_mode")
-    session.clear()
-    login_user(account)
-    if account.ma_vt == "KH":
-        session["cart"] = cart
-        if owner:
-            session["order_owner"] = owner
-    session["csrf"] = secrets.token_hex(24)
-    if account.ma_vt=="KH" and checkout_mode=="ONLINE":
-        return redirect(url_for("customer_menu",checkout="online"))
-    return account_home()
+        return {'status': 500, 'err_msg': 'Chưa lưu được đơn. Vui lòng kiểm tra lại.'}, 500
+
+    session.pop('order_cart', None)
+    return {'status': 200}
+
+@app.route('/order/done')
+@customer_or_guest
+def customer_done_view():
+    if not current_user.is_authenticated:
+        return render_template('customer/done.html')
+    ctx = customer.orders_for(current_user.id)
+    ctx['payments'] = checkout.for_orders(ctx['active']+ctx['history'])
+    ctx['rejections'] = staff.rejection_reasons(ctx['history'])
+    if request.args.get('partial') == '1':
+        return render_template('customer/orders.html',**ctx)
+    return render_template('customer/done.html', **ctx)
 
 
-@app.route("/register", methods=["GET", "POST"])
-def register_view():
-    if current_user.is_authenticated:
-        return account_home()
-    if request.method == "GET":
-        return auth_page("register.html")
-    if not valid_token():
-        return auth_page("register.html", {"form": "Phiên đã hết hạn. Vui lòng thử lại."}, 403)
-    name = request.form.get("name", "").strip()
-    phone = submitted_phone()
-    password = request.form.get("password", "")
-    errors = {}
-    if not 1 <= len(name) <= 150:
-        errors["name"] = "Nhập họ tên, tối đa 150 ký tự."
-    if not phone:
-        errors["phone"] = PHONE_ERROR
-    if not 8 <= len(password) <= 128 or not password.strip():
-        errors["password"] = "Mật khẩu cần từ 8 đến 128 ký tự và không được chỉ gồm khoảng trắng."
-    if password != request.form.get("confirm"):
-        errors["confirm"] = "Mật khẩu nhập lại chưa khớp."
-    if errors:
-        return auth_page("register.html", errors, 400)
-    try:
-        created = dao.register_customer(name, phone, password)
-    except SQLAlchemyError:
-        db.session.rollback()
-        return auth_page("register.html", {"form": "Chưa thể tạo tài khoản. Vui lòng thử lại sau."}, 503)
-    if not created:
-        return auth_page("register.html", {"phone": "Số điện thoại này đã được đăng ký."}, 409)
-    flash("Đăng ký thành công! Bạn có thể đăng nhập ngay.")
-    return redirect(url_for("login_view"))
+def limit_upload():
+    # Flask 3.1 hỗ trợ giới hạn theo từng yêu cầu. save_avatar vẫn giới hạn ảnh ở 3 MB.
+    if getattr(request.__class__.max_content_length, 'fset', None):
+        request.max_content_length = 4*1024*1024
 
 
-@app.post("/logout")
-def logout_view():
-    if not valid_token():
-        return "Phiên đã hết hạn. Hãy tải lại trang chủ.", 403
-    logout_user()
-    session.clear()
-    return redirect(url_for("index"))
+@app.route('/profile',methods=['GET','POST'])
+@roles_required(UserRoleEnum.CUSTOMER)
+def profile():
+    session.setdefault('profile_token', secrets.token_hex(32))
+    if request.method == 'POST':
+        limit_upload()
+        try:
+            message = customer.change_profile(current_user)
+        except ValueError as exc:
+            return render_template('customer/profile.html',error=str(exc)),400
+        except RequestEntityTooLarge:
+            return render_template('customer/profile.html',error='Ảnh vượt quá 3 MB.'),413
+        except (SQLAlchemyError,OSError):
+            db.session.rollback()
+            return render_template('customer/profile.html',error='Không lưu được thay đổi. Vui lòng thử lại.'),503
+        flash(message,'success')
+        return redirect(url_for('profile'))
+    return render_template('customer/profile.html')
+
+
+@app.get('/profile/avatar/<filename>')
+@roles_required(UserRoleEnum.CUSTOMER)
+def avatar_file(filename):
+    if current_user.avatar != '/profile/avatar/' + filename:
+        abort(404)
+    return send_from_directory(app.instance_path + '/avatars',filename)
 
 
 @app.after_request
-def private_data(response):
-    if request.blueprint in ("cashier","manager") or request.path in ("/", "/order", "/menu", "/login", "/register", "/logout") or request.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
+def private_customer_pages(response):
+    if request.path.startswith(('/cashier','/vnpay','/order','/profile','/receipts','/cart','/online-orders','/api/')) or request.path=='/':
+        response.headers['Cache-Control']='private, no-store'
+    if request.path.startswith(('/vnpay','/cashier')):
+        response.headers['Referrer-Policy']='no-referrer'
+        response.headers['X-Frame-Options']='DENY'
     return response
 
 
-def error(message, status=400):
-    return jsonify(error=message), status
+@app.route('/receipts/<int:receipt_id>')
+@login_required
+def receipt_view(receipt_id):
+    r = dao.get_receipt(receipt_id)
+    if not r:
+        flash('Hành động không hợp lệ.', 'danger')
+        return redirect(home_by_role(current_user))
+
+    # khách chỉ được xem hóa đơn của chính mình
+    if current_user.user_role == UserRoleEnum.CUSTOMER and r.customer_id != current_user.id:
+        flash('Bạn không có quyền xem hóa đơn này!', 'danger')
+        return redirect('/order')
+
+    if current_user.user_role == UserRoleEnum.CASHIER and r.status == ReceiptStatusEnum.PAID:
+        return render_template('cash_print.html', r=r, p=checkout.for_orders([r]).get(r.id))
+    return render_template('receipt.html', r=r)
+
+@app.route('/cashier')
+@roles_required(UserRoleEnum.CASHIER)
+def cashier_view():
+    return checkout.board()
 
 
-@app.before_request
-def validate_api():
-    if (request.endpoint in ("get_menu","carts","orders","payments.mine","payments.start","payments.check")
-            and current_user.is_authenticated and current_user.ma_vt != "KH"):
-        return error("Chỉ khách hàng và khách vãng lai được đặt món.",403)
-    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "DELETE"):
-        if not session.get("csrf") or request.headers.get("X-CSRF-Token") != session["csrf"]:
-            return error("Phiên đã hết hạn. Hãy tải lại trang.", 403)
-        if request.method != "DELETE" and not isinstance(request.get_json(silent=True), dict):
-            return error("Dữ liệu không hợp lệ.")
+@app.get('/cashier/history')
+@roles_required(UserRoleEnum.CASHIER)
+def cashier_history():
+    return checkout.history()
 
 
-@app.errorhandler(SQLAlchemyError)
-def database_failure(exc):
-    db.session.rollback()
-    app.logger.error("%s %s: %s", request.method, request.path, failure_detail(exc))
-    if request.path.startswith("/api/"):
-        return error("Không truy cập hoặc xử lý được dữ liệu. Giỏ hàng vẫn được giữ.", 503)
-    return "Không thể truy cập dữ liệu.", 503
+@app.post('/receipts/<int:receipt_id>/<action>')
+@roles_required(UserRoleEnum.CASHIER)
+def process_receipt(receipt_id, action):
+    return checkout.process(receipt_id, action)
 
 
-def menu_data():
-    items, rate = dao.catalog()
-    # Không biến thực đơn đã ngừng bán thành thực đơn mẫu.
-    preview = not items and db.session.query(models.Mon.ma_mon).first() is None
-    if preview:
-        items = [utils.product(-i, *p[:3]) for i, p in enumerate(PRODUCTS, 1)]
-    return items, rate, preview
+@app.route('/login')
+def login_view():
+    if current_user.is_authenticated:
+        return redirect(home_by_role(current_user))
+    return render_template('login.html')
 
+@app.route('/login', methods=['post'])
+def login_process():
+    username = request.form.get('username', '')
+    password = request.form.get('password', '')
 
-@app.get("/api/menu")
-def get_menu():
-    items, rate, preview = menu_data()
-    return jsonify(items=items, preview=preview, rate_bp=rate)
+    u = dao.authenticated(username=username, password=password)
+    if not u:
+        return render_template('login.html', err_msg='Sai tên đăng nhập hoặc mật khẩu!')
 
+    if current_user.is_authenticated:
+        return redirect(home_by_role(current_user))
+    login_user(user=u)
+    if u.user_role == UserRoleEnum.CUSTOMER:
+        target = request.args.get('next')
+        if target in ('/order/cart', '/order/done', '/profile'):
+            return redirect(target)
+        if session.get('order_cart'):
+            return redirect('/order/cart')
+    else:
+        session.pop('order_cart', None)
 
-@app.route("/api/carts", methods=["GET", "POST", "DELETE"])
-@app.route("/api/carts/<int(signed=True):key>", methods=["PUT", "DELETE"])
-def carts(key=None):
-    items, rate, preview = menu_data()
-    if rate is None:
-        return error("Chưa có quy định phí phục vụ hiện hành.", 409)
-    cart = session.get("cart", {}).copy()
-    if request.method == "DELETE":
-        if key is None:
-            cart.clear()
-        else:
-            cart.pop(str(key), None)
-    elif request.method in ("POST", "PUT"):
-        body = request.get_json()
-        if request.method == "POST":
-            key = body.get("id")
-        elif str(key) not in cart:
-            return error("Món không còn trong giỏ.", 404)
-        if type(key) is not int or not any(m["id"] == key for m in items):
-            return error("Món hiện không còn bán. Hãy tải lại thực đơn.", 409)
-        value = body.get("quantity", 1 if request.method == "POST" else None)
-        if type(value) is not int or value < 1:
-            return error("Số lượng phải là số nguyên dương.")
-        if request.method == "POST":
-            value += cart.get(str(key), 0)
-        if value > 2147483647:
-            return error("Số lượng vượt giới hạn lưu trữ.")
-        cart[str(key)] = value
-        if len(cart) > 10:
-            return error("Mỗi yêu cầu chỉ gồm tối đa 10 món khác nhau.")
-    if request.method != "GET":
-        session["cart"] = cart
-    return jsonify(**utils.summary(items, cart, rate), preview=preview)
+    return redirect(home_by_role(u))
 
+@app.route('/register')
+def register_view():
+    if current_user.is_authenticated:
+        return redirect(home_by_role(current_user))
+    return render_template('register.html')
 
-@app.post("/api/orders")
-def orders():
-    body = request.get_json()
-    mode = body.get("mode")
-    cart = session.get("cart", {})
-    if mode not in ("ONLINE", "TAI_QUAN") or not 1 <= len(cart) <= 10:
-        return error("Hãy chọn hình thức và 1–10 món.")
-    if mode=="ONLINE" and not current_user.is_authenticated:
-        return jsonify(error="Vui lòng đăng nhập để đặt món online. Giỏ hàng vẫn được giữ.",
-                       login_url=url_for("login_view",checkout="online")),401
-    if any(int(k) < 0 for k in cart):
-        return error("Không thể gửi món từ thực đơn xem thử.", 409)
-    items, rate = dao.catalog([int(k) for k in cart])
-    if rate is None:
-        return error("Chưa có phí phục vụ hiện hành.", 409)
-    bill = utils.summary(items, cart, rate)
-    if bill["unavailable"] or body.get("total") != bill["total"]:
-        return error("Giỏ hàng hoặc giá đã thay đổi. Kiểm tra lại trước khi gửi.", 409)
-    customer = current_user.ma_nd if current_user.is_authenticated else None
-    owner = session.setdefault("order_owner",secrets.token_hex(24))
-    number = dao.save_request(mode, bill["items"], customer, owner)
-    session.pop("cart", None)
-    return jsonify(id=number, mode=mode, total=bill["total"]), 201
-
-
-@app.cli.command("check-db")
-def check_db():
-    """Kiểm tra kết nối MySQL mà không tạo bảng."""
+@app.route('/register', methods=['post'])
+def register_process():
+    limit_upload()
     try:
-        with db.engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except SQLAlchemyError as exc:
-        raise click.ClickException(failure_detail(exc)) from None
-    print("Kết nối MySQL thành công.")
+        f = request.form
+    except RequestEntityTooLarge:
+        return render_template('register.html', err_msg='Ảnh vượt quá 3 MB.'),413
 
+    try:
+        dao.register_customer(name=f.get('name'), username=f.get('username'),
+                              password=f.get('password', ''), confirm=f.get('confirm', ''),
+                              avatar=request.files.get('avatar'))
+    except ValueError as ex:
+        return render_template('register.html', err_msg=str(ex), form=f)
+    except (SQLAlchemyError, OSError):
+        db.session.rollback()
+        return render_template('register.html', err_msg='Không tạo được tài khoản. Vui lòng thử lại.',form=f),503
 
-if __name__ == "__main__":
-    app.run()
+    flash('Đăng ký thành công, hãy đăng nhập để đặt món.', 'success')
+    return redirect(url_for('login_view', next=request.args.get('next')))
+
+@app.route('/logout')
+def logout_process():
+    logout_user()
+    session.pop('cart', None)
+    session.pop('order_cart', None)
+    session.pop('profile_token',None)
+    for key in ('staff_csrf', 'draft_id', 'verified_customer','cash_csrf','gateway_csrf'):
+        session.pop(key, None)
+    return redirect('/login')
+
+@login.user_loader
+def get_user(user_id):
+    return dao.get_user_by_id(user_id)
+
+@app.context_processor
+def common_responses():
+    is_staff = current_user.is_authenticated and current_user.user_role == UserRoleEnum.STAFF
+
+    if is_staff and 'staff_csrf' not in session:
+        session['staff_csrf'] = secrets.token_hex(32)
+    return {
+        'carts': utils.count_cart(session.get('cart')),
+        'order_carts': utils.count_cart(session.get('order_cart')),
+        'awaiting_count': dao.count_waiting() if is_staff else 0,
+        'home_url': home_by_role(current_user) if current_user.is_authenticated else '/login',
+        'UserRoleEnum': UserRoleEnum,
+        'ReceiptStatusEnum': ReceiptStatusEnum,
+        'ChannelEnum': ChannelEnum
+    }

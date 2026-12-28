@@ -1,20 +1,26 @@
-<dialog id="cart" aria-labelledby="cartTitle" data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-login-url="{{ url_for('login_view',checkout='online') }}">
-  <div class="cart-head"><h2 id="cartTitle">Giỏ hàng</h2><button id="close" aria-label="Đóng giỏ hàng">×</button></div>
-  <div id="tracking" hidden></div>
-  <div id="lines"></div>
-  <div id="checkout" hidden>
-    <fieldset><legend>Hình thức gọi món</legend>
-      <label><input type="radio" name="mode" value="TAI_QUAN" checked> Tại quán</label>
-      <label><input type="radio" name="mode" value="ONLINE"> Online</label>
-    </fieldset>
-    <p id="onlineLogin" hidden>Đặt món online cần tài khoản. <a href="{{ url_for('login_view',checkout='online') }}">Đăng nhập để tiếp tục</a>; các món trong giỏ sẽ được giữ lại.</p>
-    <p>Khách tại quán có thể đặt món mà không cần đăng nhập.</p>
-    <dl><div><dt>Tiền món</dt><dd id="sub"></dd></div>
-    <div><dt id="rate"></dt><dd id="fee"></dd></div>
-    <div><dt>Tổng dự kiến</dt><dd id="total"></dd></div></dl>
-    <p>Phục vụ xác nhận món, sau đó thu ngân mở thanh toán VNPay trong giỏ hàng. Đơn tại quán có 2 phút chờ phục vụ duyệt.</p>
-    <button id="send" class="primary">Gửi yêu cầu gọi món <svg><use href="#arrow"/></svg></button>
+{% extends 'layout/Base.html' %}
+{% block title %}Lập đơn{% endblock %}
+{% block content %}
+<section class="shop-page service">
+  <div class="shop-bar"><h1>Lập đơn tại bàn</h1><a href="/">← Thực đơn</a></div>
+  <div class="draft-layout">
+    {% include 'staff/editor.html' %}
+    <form class="panel customer-box" id="table-form">
+      <h2>Thông tin tại bàn</h2>
+      <label for="table">Số bàn</label>
+      <input id="table" type="number" inputmode="numeric" placeholder="Nhập số bàn" required min="1" max="2147483647">
+      <fieldset>
+        <legend>Khách hàng</legend>
+        <label><input type="radio" name="mode" value="guest" checked> Vãng lai</label>
+        <label><input type="radio" name="mode" value="account"> Có tài khoản</label>
+      </fieldset>
+      <div id="identity" hidden>
+        <label for="username">Tên đăng nhập của khách</label>
+        <div class="check-name"><input id="username" autocomplete="off" maxlength="50" placeholder="Tên đăng nhập"><button type="button" id="verify">Xác minh</button></div>
+        <p id="verified" role="status"></p>
+      </div>
+      <button class="qc-btn" id="send">Lập đơn và gửi thu ngân</button>
+    </form>
   </div>
-  <p id="warning" role="alert"></p>
-  <details id="recentOrders" hidden><summary></summary><div></div></details>
-</dialog>
+</section>
+{% endblock %}
