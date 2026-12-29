@@ -1,0 +1,62 @@
+.rc { --rule:1px solid var(--line); }
+.rc-filter { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:20px; }
+.rc .rc-filter .form-control { width:auto; height:38px; }
+.rc .rc-filter input.form-control { flex:1; min-width:190px; max-width:340px; }
+.rc-filter button { height:38px; padding:0 17px; }
+.rc a { color:var(--accent); }
+.rc .btn-primary { color:white; }
+.rc a:hover { text-decoration:none; }
+.rc-table-link { margin-left:auto; padding:7px 10px; border:var(--rule); border-radius:6px; }
+.rc-layout { display:grid; grid-template-columns:minmax(224px,27%) minmax(0,1fr); border:var(--rule); border-radius:9px; overflow:hidden; }
+.rc-picker { border-right:var(--rule); background:#f9fbff; min-width:0; }
+.rc-count,.rc-links a { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 15px; }
+.rc-count { font-weight:600; border-bottom:var(--rule); }
+.rc-count b,.rc-qty { border-radius:6px; min-width:24px; text-align:center; background:#e8eef9; color:#3d5581; padding:2px 5px; font-size:12px; }
+.rc-links { overflow-y:auto; max-height:clamp(320px,57vh,640px); position:relative; }
+.rc-links a { color:var(--ink); border-bottom:1px solid #ecf0f6; overflow-wrap:anywhere; }
+.rc-links a:hover { background:#eff4fc; }
+.rc-links a[aria-current] { background:#e4eeff; box-shadow:inset 3px 0 var(--accent); color:#204ea3; font-weight:600; }
+.rc-links a[aria-current] .rc-qty { color:white; background:var(--accent); }
+.rc-links small,.rc-grid small { display:block; font-size:12px; font-weight:400; margin-top:3px; }
+.rc-missing { color:#935209; font-size:12px; white-space:nowrap; }
+.rc-mobile,.rc-grid .rc-amount small:first-child,.rc-grid .rc-stock small:first-child { display:none; }
+.rc-detail { padding:22px; min-width:0; overflow-wrap:anywhere; }
+.rc-detail header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+.rc .rc-detail h2 { font-size:22px; margin:4px 0; }
+.rc-detail header p { margin:0; color:var(--muted); }
+.rc-grid { display:grid; grid-template-columns:minmax(105px,1.45fr) 1fr 1fr auto; align-items:center; padding:15px 12px; gap:14px; border-bottom:var(--rule); }
+.rc-heading { background:#f0f4fa; font-size:13px; color:#41536c; font-weight:600; padding-block:10px; }
+.rc-amount b,.rc-name { font-weight:600; }
+.rc-grid .rc-lack { color:#a33737; }
+.rc-actions,.rc-heading span:last-child { display:flex; min-width:104px; justify-content:flex-end; align-items:center; gap:14px; }
+.rc-actions a,.rc-actions button { background:none; border:none; padding:6px 0; white-space:nowrap; }
+.rc-actions button { color:#ad3544; }
+.rc-actions :is(button,a):hover { text-decoration:underline; }
+.rc-nodata { text-align:center; color:var(--muted); padding:55px 10px; }
+.rc-nodata h3 { margin:14px auto 6px; font-size:17px; color:var(--ink); }
+.rc-nodata i { font-size:28px; }
+@media(max-width:1120px) {
+  .rc-detail { padding:16px; }
+  .rc-grid { padding-inline:5px; gap:8px; }
+  .rc .rc-filter input.form-control { max-width:none; }
+}
+@media(max-width:830px) {
+  .rc-layout { display:block; }
+  .rc-links { display:none; }
+  .rc-picker { border:0; border-bottom:var(--rule); padding:10px 12px 13px; }
+  .rc-count { padding:0 0 7px; border:0; }
+  .rc-mobile { display:block; }
+}
+@media(max-width:650px) {
+  .rc-filter { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px; }
+  .rc .rc-filter .form-control { width:100%; min-width:0; font-size:13px; padding-inline:6px; }
+  .rc .rc-filter input.form-control { min-width:0; grid-column:1/-1; }
+  .rc-table-link { text-align:center; margin:0; }
+  .rc-detail { padding:14px 12px; }
+  .rc-heading { display:none; }
+  .rc-grid { grid-template-columns:1fr 1fr; border-top:var(--rule); border-bottom:0; padding:12px 0; }
+  .rc-actions { grid-column:2; grid-row:1; }
+  .rc-grid .rc-amount small:first-child,.rc-grid .rc-stock small:first-child { display:block; margin:0; }
+  .rc-detail header { margin-bottom:14px; }
+  .rc-detail .btn { width:100%; }
+}

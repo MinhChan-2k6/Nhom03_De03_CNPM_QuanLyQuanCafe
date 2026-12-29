@@ -1,0 +1,17 @@
+{% extends 'layout/base.html' %}
+{% block title %}Hóa đơn {{ r }}{% endblock %}
+{% block content %}
+<section class="shop-page counter print-page">
+  <div class="shop-bar"><a href="/cashier">← Về quầy</a><a href="/cashier/history">Lịch sử</a><button class="qc-btn" onclick="window.print()">In hóa đơn</button></div>
+  <article class="cash-panel">
+    <div class="bill-title"><h1>Quán Cafe</h1><p>HÓA ĐƠN THANH TOÁN · {{ r }}</p><span class="tag">Đã thanh toán</span></div>
+    <p>{{ r.customer_name or 'Khách vãng lai' }} · {{ 'Bàn ' ~ r.table_no if r.table_no else 'Online' }}<br>
+      {{ r.paid_date.strftime('%H:%M · %d/%m/%Y') if r.paid_date else 'Chưa rõ thời gian' }} · NV. {{ r.cashier.name if r.cashier else '—' }}</p>
+    {% include 'cash_bill.html' %}
+    <p>Phương thức · {{ ('Tiền mặt' if p.method=='CASH' else 'VNPay Sandbox') if p else 'Chưa rõ' }}</p>
+    {% if p and p.method=='CASH' %}<p>Tiền khách đưa · {{ p.tendered|vnd }} ₫<br>Tiền thừa · {{ (p.tendered-p.amount)|vnd }} ₫</p>
+    {% elif p %}<p>Mã giao dịch VNPay · {{ p.txn }}<br>Tham chiếu · {{ p.ref }}</p>{% endif %}
+    <div class="bill-title">Cảm ơn quý khách và hẹn gặp lại!</div>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'layout/base.html' %}
+{% block content %}
+  <section class="qc-hero" aria-labelledby="welcome">
+    <div class="qc-intro">
+      <div class="qc-kicker">
+        <svg viewBox="0 0 48 32" aria-hidden="true" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none">
+          <path d="M3 25h42M10 30h28M2 16l5 2m0-12 6 7M17 3l2 6M28 2l-1 6M39 6l-5 6m11 2-5 3"/>
+          <path d="M12 24a12 12 0 0 1 24 0" fill="currentColor"/>
+        </svg>Chào bạn ghé quán
+      </div>
+      <h1 id="welcome">Hôm nay,<br><em>cà phê <span>nhé?<svg viewBox="0 0 200 23" preserveAspectRatio="none" aria-hidden="true"><path d="M2 17Q70 -4 176 7Q190 9 197 13Q110 6 8 22Z"/></svg></span></em></h1>
+      <p>Chọn món yêu thích để thưởng thức tại quán hoặc đặt trước khi ghé qua.</p>
+      <div class="qc-actions">
+        <a class="qc-btn" href="{{ url_for('customer_menu') }}">Xem thực đơn
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="qc-btn qc-outline" href="{{ url_for('customer_cart_view') }}">Giỏ món</a>
+      </div>
+    </div>
+    <img class="qc-art" src="{{ url_for('static',filename='cafe/quan-cafe.webp') }}" width="1402" height="1122"
+         alt="Quán Cafe tường vàng, mái hiên sọc xanh và chiếc xe máy màu cam dưới tán cây" fetchpriority="high">
+  </section>
+{% endblock %}

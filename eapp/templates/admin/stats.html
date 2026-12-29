@@ -1,0 +1,42 @@
+<div class="qc-charts">
+  <section class="qc-panel">
+    <div class="qc-chart-head">
+      <h2>Doanh thu <small>(VNĐ)</small></h2>
+      <div class="qc-tabs" role="group" aria-label="Kỳ thống kê">
+        <button type="button" data-period="daily" aria-pressed="true">Theo ngày</button>
+        <button type="button" data-period="monthly" aria-pressed="false">Theo tháng</button>
+      </div>
+    </div>
+    <div class="qc-plot"><canvas id="revenue" role="img" aria-label="Doanh thu"></canvas></div>
+    <div class="qc-empty" id="empty-revenue" hidden>Chưa có doanh thu trong kỳ này.</div>
+    <details class="qc-numbers">
+      <summary>Xem số liệu chi tiết</summary>
+      {% for key, numbers in [('daily', daily), ('monthly', monthly)] %}
+      <div class="qc-scroll" id="{{ key }}" {% if key == 'monthly' %}hidden{% endif %}>
+        {% for value in numbers %}
+        <div class="qc-line">
+          <span>{{ '%02d/%02d/%d'|format(loop.index,month,year) if key=='daily' else 'Tháng ' ~ loop.index ~ '/' ~ year }}</span>
+          <b>{{ value|vnd }} ₫</b>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </details>
+  </section>
+  <section class="qc-panel">
+    <h2>Món bán chạy <small>· Tháng {{ month }}/{{ year }}</small></h2>
+    {% if sold %}
+    <div class="qc-donut"><canvas id="products" role="img" aria-label="Tỷ lệ theo số lượng bán"></canvas>
+      <div><strong>{{ sold|vnd }}</strong><small>món</small></div>
+    </div>
+    <ul class="qc-legend">
+      {% for name, qty in top %}
+      <li><i></i><span>{{ name }}</span><b>{{ qty|vnd }}</b><span>{{ ('%.1f'|format(100 * qty / sold))|replace('.', ',') }}%</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="qc-empty">Chưa bán món nào trong tháng này.</div>{% endif %}
+  </section>
+</div>
+<script type="application/json" id="qc-data">{{ dict(daily=daily, monthly=monthly, top=top, year=year, month=month)|tojson }}</script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='js/qc-admin.js') }}"></script>

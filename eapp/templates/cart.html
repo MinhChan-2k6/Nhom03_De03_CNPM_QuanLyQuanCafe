@@ -1,0 +1,26 @@
+{% extends 'layout/base.html' %}
+{% block title %}Lập đơn{% endblock %}
+{% block content %}
+<section class="shop-page service">
+  <div class="shop-bar"><h1>Lập đơn tại bàn</h1><a href="/">← Thực đơn</a></div>
+  <div class="draft-layout">
+    {% include 'staff/editor.html' %}
+    <form class="panel customer-box" id="table-form">
+      <h2>Thông tin tại bàn</h2>
+      <label for="table">Số bàn</label>
+      <input id="table" type="number" inputmode="numeric" placeholder="Nhập số bàn" required min="1" max="2147483647">
+      <fieldset>
+        <legend>Khách hàng</legend>
+        <label><input type="radio" name="mode" value="guest" checked> Vãng lai</label>
+        <label><input type="radio" name="mode" value="account"> Có tài khoản</label>
+      </fieldset>
+      <div id="identity" hidden>
+        <label for="username">Tên đăng nhập của khách</label>
+        <div class="check-name"><input id="username" autocomplete="off" maxlength="50" placeholder="Tên đăng nhập"><button type="button" id="verify">Xác minh</button></div>
+        <p id="verified" role="status"></p>
+      </div>
+      <button class="qc-btn" id="send">Lập đơn và gửi thu ngân</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

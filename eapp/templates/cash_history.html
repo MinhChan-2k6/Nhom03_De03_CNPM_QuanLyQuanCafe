@@ -1,0 +1,34 @@
+{% extends 'layout/base.html' %}
+{% block title %}Lịch sử thanh toán{% endblock %}
+{% block content %}
+<section class="shop-page counter">
+  <div class="shop-bar"><h1>Lịch sử thanh toán</h1><a href="/cashier">← Về quầy</a></div>
+  <form class="history-filter">
+    <input type="search" name="q" placeholder="Mã hóa đơn, bàn, khách, mã giao dịch" aria-label="Tìm hóa đơn đã thanh toán" value="{{ filters.q }}">
+    <input type="date" name="day" aria-label="Ngày thanh toán" value="{{ filters.day }}">
+    <select name="method" aria-label="Phương thức">
+      {% for key,title in [('', 'Mọi phương thức'), ('CASH','Tiền mặt'), ('VNPAY','VNPay Sandbox'), ('OLD','Chưa rõ')] %}
+      <option value="{{ key }}" {% if filters.method==key %}selected{% endif %}>{{ title }}</option>
+      {% endfor %}
+    </select>
+    <button class="qc-btn">Tìm kiếm</button><a href="/cashier/history">Xóa lọc</a>
+  </form>
+  <p>{{ count }} hóa đơn đã thanh toán</p>
+  <div class="paid-list">
+    {% for r in rows %}
+    {% set p=payments.get(r.id) %}
+    <a href="/receipts/{{ r.id }}">
+      <div><b>{{ r }}</b><small>{{ r.paid_date.strftime('%H:%M · %d/%m/%Y') if r.paid_date else 'Chưa rõ ngày' }}</small></div>
+      <div>{{ r.customer_name or 'Khách vãng lai' }}<small>{{ 'Bàn ' ~ r.table_no if r.table_no else 'Online' }}</small></div>
+      <div><span class="tag">{{ ('Tiền mặt' if p.method=='CASH' else 'VNPay Sandbox') if p else 'Chưa rõ' }}</span><small>{{ r.cashier.name if r.cashier else '—' }}</small></div>
+      <strong>{{ r.total|vnd }} ₫</strong><b>Xem và in →</b>
+    </a>
+    {% else %}<p>Không có hóa đơn phù hợp.</p>{% endfor %}
+  </div>
+  {% if pages>1 %}<nav class="shop-pages">
+    {% if page>1 %}<a href="{{ url_for('cashier_history',page=page-1,**filters) }}">← Trước</a>{% endif %}
+    <span>Trang {{ page }} / {{ pages }}</span>
+    {% if page<pages %}<a href="{{ url_for('cashier_history',page=page+1,**filters) }}">Sau →</a>{% endif %}
+  </nav>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,100 @@
+.cash-site .shop-links{gap:clamp(20px,3vw,42px)}
+.cash-site .cash-name{white-space:nowrap;overflow:hidden;max-width:195px;text-overflow:ellipsis}
+.cash-site [hidden]{display:none!important}
+.cash-site .qc-main:has(.counter){justify-content:flex-start}
+.cash-site .counter{padding-top:34px}
+.cash-site .counter h1,.cash-site .standalone h1{font:var(--serif);font-size:clamp(32px,3.6vw,46px);letter-spacing:-.04em;margin:0}
+.cash-site .counter h2{font-size:29px}
+.cash-site .counter h3{font-size:17px;margin:0 0 10px}
+.cash-site .pill,.cash-site .cash-list a,.cash-site .cash-panel,.cash-site .paid-list a{border-radius:20px;background:#fffdf8;border:1px solid var(--rule)}
+.cash-site .pill{display:inline-block;border:1px solid var(--ink);font-size:15px;font-weight:bold;padding:9px 18px;background:transparent;border-radius:30px}
+.cash-site .pill:hover,.cash-site .cash-list a[aria-current]{background:var(--ink);color:white}
+.cash-site .cash-layout{display:grid;grid-template-columns:minmax(240px,26%) minmax(0,1fr);align-items:start;gap:24px}
+.cash-site .cash-panel{padding:clamp(18px,2vw,32px);box-shadow:0 5px 16px #79450005;min-width:0;overflow-wrap:anywhere}
+.cash-site .cash-list{position:relative;display:grid;gap:12px;overflow:auto;max-height:73vh;padding:2px}
+.cash-site .cash-list a{padding:16px 18px;border-radius:17px}
+.cash-site .cash-list a:hover,.cash-site .paid-list a:hover{border-color:var(--blue)}
+.cash-site .cash-list a>div,.cash-site .cash-heading,.cash-site .cash-totals>div,.cash-site .fast-cash,.cash-site .history-filter,.cash-site .show-qr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cash-site .cash-list a>div{font-size:14px}
+.cash-site .cash-list a strong{display:block;margin:8px 0;font-size:17px;overflow-wrap:anywhere}
+.cash-site .cash-list small{display:block;margin-top:8px}
+.cash-site .tag{background:#fce5c7;color:#8e4018;vertical-align:middle;font:600 13px/1.6 Arial;letter-spacing:0;padding:4px 10px;border-radius:30px;white-space:nowrap}
+.cash-site .cash-heading{flex-wrap:wrap}
+.cash-site .minor{margin:4px 0 16px;font-size:15px;color:#526074}
+.cash-site .cash-table{overflow:auto}
+.cash-site .cash-table table{border-collapse:collapse;min-width:520px;font-size:15px}
+.cash-site .cash-table th{background:#faf1de;font-size:14px}
+.cash-site .cash-table :is(th,td){padding:10px 9px}
+.cash-site .cash-table :is(th,td):nth-child(n+4){text-align:right}
+.cash-site .cash-table td:nth-child(2){font-weight:bold}
+.cash-site .cash-totals{max-width:365px;margin:16px 0 18px auto;font-size:15px}
+.cash-site .cash-totals>div{padding:3px 0}
+.cash-site .cash-totals .sum{color:var(--clay);font-size:19px;margin-top:8px;padding-top:10px;border-top:1px dashed var(--rule)}
+.cash-site .choices,.cash-site .tender{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cash-site .choices{padding:4px;background:#f4ecdd;border-radius:15px;gap:5px}
+.cash-site .choices button{border-radius:12px;border:none;background:none;padding:11px}
+.cash-site .choices [aria-pressed=true]{color:white;background:var(--ink)}
+.cash-site .tender{margin:14px 0;font-size:15px;font-weight:bold}
+.cash-site .tender input,.cash-site #filter-bill{width:100%;border-radius:13px}
+.cash-site #filter-bill{margin-bottom:12px}
+.cash-site .tender input,.cash-site .tender output{margin-top:5px;font:600 19px/1.5 Arial;display:block;padding:10px 12px}
+.cash-site .tender>div{text-align:right}
+.cash-site .tender output{color:#126944;padding-right:0}
+.cash-site .tender .short{color:#b33818}
+.cash-site .fast-cash,.cash-site .history-filter,.cash-site .show-qr{justify-content:flex-start;flex-wrap:wrap}
+.cash-site .fast-cash button{font-size:14px;padding:6px 14px;background:#f2f6fa;border-color:#dbe2ef}
+.cash-site .counter .qc-btn{margin-top:18px;width:100%;padding:14px 18px}
+.cash-site .counter .link-danger{padding:6px 0;background:none;border:none;color:#ab3d1c;font-size:14px}
+.cash-site .counter .link-danger:hover{background:none;color:#822818;text-decoration:underline}
+.cash-site .alert,.cash-site .notice,.cash-site #queue-change{margin-top:18px;padding:13px 17px;border-radius:14px;background:#fce5c7;color:#803717}
+.cash-site .alert-success,.cash-site .paid-list .tag,.cash-site .bill-title .tag{color:#126243;background:#e2f3e7}
+.cash-site .show-qr{border-top:1px dashed var(--rule);padding-top:16px;gap:22px}
+.cash-site .show-qr>div{flex:1;min-width:205px}
+.cash-site .show-qr img{background:white}
+.cash-site .show-qr p{margin:7px 0}
+.cash-site .paid-list{display:grid;gap:10px}
+.cash-site .paid-list a{padding:17px 22px;display:grid;grid-template-columns:1fr 1.3fr 1fr .8fr auto;gap:12px;align-items:center}
+.cash-site .paid-list small{display:block;margin-top:4px;color:#586474;font-size:14px}
+.cash-site .paid-list strong{color:var(--clay)}
+.cash-site .paid-list div{overflow-wrap:anywhere}
+.cash-site .history-filter input[type=search]{min-width:260px;flex:1}
+.cash-site .history-filter .qc-btn,.cash-site .print-page .qc-btn{margin:0;width:auto;padding:12px 24px}
+.cash-site .blank,.cash-site .bill-title,.cash-site .standalone{text-align:center}
+.cash-site .blank{padding:55px 18px}
+.cash-site .standalone{width:min(465px,100%);margin:40px auto}
+.cash-site .standalone button{margin:auto}
+.cash-site .print-page{width:min(100%,810px);margin-inline:auto}
+@media(max-width:890px){
+ .cash-site .cash-layout{grid-template-columns:100%;gap:16px}
+ .cash-site .cash-list{grid-auto-flow:column;grid-auto-columns:min(86%,250px)}
+ .cash-site .paid-list a{grid-template-columns:1fr 1fr;font-size:15px}
+ .cash-site .paid-list a>b{grid-column:1/-1}
+}
+@media(max-width:610px){
+ .cash-site .shop-links{gap:14px}
+ .cash-site .cash-name{max-width:165px}
+ .cash-site .counter .shop-bar{margin-bottom:18px}
+ .cash-site .cash-table table{min-width:0;font-size:13px}
+ .cash-site .cash-table :is(th,td){padding:8px 3px;font-size:12px}
+ .cash-site .cash-table :is(th,td):is(:first-child,:nth-child(3)){display:none}
+ .cash-site .cash-table :is(th,td):nth-child(n+4){white-space:nowrap}
+ .cash-site .cash-totals .sum{font-size:16px}
+ .cash-site .tender{grid-template-columns:55% 1fr;gap:6px;font-size:14px}
+ .cash-site .tender output,.cash-site .tender input{font-size:16px;padding-inline:4px}
+ .cash-site .choices button{font-size:14px;padding-inline:3px}
+ .cash-site .history-filter>*{max-width:100%;min-width:0}
+ .cash-site .history-filter input[type=search]{flex-basis:100%;min-width:0}
+ .cash-site .paid-list a{padding:14px;gap:9px}
+ .cash-site .show-qr{justify-content:center;text-align:center}
+}
+@media print{
+ @page{margin:12mm}
+ .cash-site{font-size:11pt;display:block;min-height:0}
+ .cash-site *{color:black!important;background:white!important;box-shadow:none!important}
+ .cash-site :is(.shop-bar,.alert,.qc-head,.qc-foot,.qc-skip){display:none!important}
+ .cash-site .qc-main,.cash-site .cash-panel,.cash-site .print-page{display:block;margin:0;padding:0;width:100%;border:none}
+ .cash-site .cash-table{overflow:visible}
+ .cash-site .cash-table table{min-width:0;font-size:10pt}
+ .cash-site .cash-table :is(th,td){display:table-cell!important;padding:6px 3px;font-size:10pt}
+ .cash-site tr,.cash-site .cash-totals{break-inside:avoid}
+}

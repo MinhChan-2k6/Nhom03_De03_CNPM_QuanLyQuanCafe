@@ -1,0 +1,32 @@
+{% extends 'layout/base.html' %}
+{% block title %}Tài khoản của tôi{% endblock %}
+{% block content %}
+<section class="shop-page account">
+  <div class="shop-bar"><h1>Tài khoản của tôi</h1><a href="/order/done">Đơn của tôi →</a></div>
+  {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+  <div class="account-grid">
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ session.profile_token }}">
+      <input type="hidden" name="action" value="info">
+      <h2>Thông tin cá nhân</h2>
+      <div class="identity">
+        <div class="portrait">{{ current_user.name[:1]|upper }}<img id="portrait" alt="" {% if current_user.avatar %}src="{{ current_user.avatar.removesuffix('S') if current_user.avatar.endswith('.jpgS') else current_user.avatar }}"{% else %}hidden{% endif %} onerror="this.hidden=true"></div>
+        <div><strong>{{ current_user.name }}</strong><small>@{{ current_user.username }}</small></div>
+      </div>
+      <label>Họ và tên<input type="text" name="name" value="{{ current_user.name }}" maxlength="50" required autocomplete="name"></label>
+      <label class="avatar-input">Đổi ảnh đại diện<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp"></label>
+      <small>JPG, PNG hoặc WebP · Tối đa 3 MB</small>
+      <button class="qc-btn">Lưu thay đổi</button>
+    </form>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.profile_token }}">
+      <input type="hidden" name="action" value="password">
+      <h2>Đổi mật khẩu</h2>
+      <label>Mật khẩu hiện tại<input type="password" name="current" autocomplete="current-password" required></label>
+      <label>Mật khẩu mới<input type="password" name="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Ít nhất 6 ký tự" required></label>
+      <label>Nhập lại mật khẩu mới<input type="password" name="confirm" autocomplete="new-password" required></label>
+      <button class="qc-btn qc-outline">Đổi mật khẩu</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

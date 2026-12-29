@@ -1,0 +1,89 @@
+{% if shop_view %}
+<header class="qc-head">
+  <div class="qc-wrap qc-row">
+    <a class="qc-brand" href="{{ url_for('index') }}" aria-label="Quán Cafe – Trang chủ">
+      <svg viewBox="0 0 62 58" aria-hidden="true">
+        <path d="M18 17C25 11 12 10 19 4M29 15C36 9 22 8 30 2M39 17C46 11 33 10 40 4" fill="none" stroke="var(--clay)" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M43 26Q60 21 57 32T41 40" stroke="currentColor" stroke-width="4.2" fill="none"/>
+        <path d="M6 22Q6 19 9 19H45Q48 19 48 22C47 36 42 48 28 48H24C12 48 7 37 6 22M2 49H53Q51 55 37 55H17Q4 55 2 49"/>
+        <path d="M26 24Q27 32 35 33Q27 34 26 42Q25 34 17 33Q25 32 26 24" fill="var(--paper)"/>
+      </svg>
+      Quán Cafe
+    </a>
+    <nav aria-label="Điều hướng chính" class="shop-nav">
+      {% if cash_view %}
+      <div class="shop-links">
+        <a href="/cashier" {% if request.endpoint=='cashier_view' %}aria-current="page"{% endif %}>Chờ thanh toán{% if rows is defined and request.endpoint=='cashier_view' %} <b id="cash-count">{{ rows|length }}</b>{% endif %}</a>
+        <a href="/cashier/history" {% if request.endpoint in ('cashier_history','receipt_view') %}aria-current="page"{% endif %}>Lịch sử thanh toán</a>
+      </div>
+      <div class="shop-account"><span class="cash-name">NV. {{ current_user.name or current_user.username }}</span><a href="/logout">Đăng xuất</a></div>
+      {% elif staff_view %}
+      <div class="shop-links">
+        <a href="/" {% if request.endpoint=='index' %}aria-current="page"{% endif %}>Thực đơn</a>
+        <a href="/cart" {% if request.endpoint=='cart_view' %}aria-current="page"{% endif %}>Lập đơn <b class="cart-counter">{{ carts.total_quantity }}</b></a>
+        <a href="/online-orders" {% if request.endpoint=='online_orders_view' %}aria-current="page"{% endif %}>Đơn chờ tiếp nhận <b id="waiting-count">{{ awaiting_count }}</b></a>
+      </div>
+      <div class="shop-account">
+        <span class="staff-name" title="{{ current_user.name }}">NV. {{ current_user.name or current_user.username }}</span>
+        <a href="/logout">Đăng xuất</a>
+      </div>
+      {% else %}
+      <div class="shop-links">
+        <a href="/order" {% if request.endpoint=='customer_menu' %}aria-current="page"{% endif %}>Thực đơn</a>
+        <a href="/order/cart" {% if request.endpoint=='customer_cart_view' %}aria-current="page"{% endif %}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 3h3l3 13h12l3-9H5"/><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></svg>
+          Giỏ món <b class="cart-counter" aria-live="polite">{{ order_carts.total_quantity }}</b>
+        </a>
+        <a href="/order/done" {% if request.endpoint=='customer_done_view' %}aria-current="page"{% endif %}>Đơn của tôi</a>
+      </div>
+      <div class="shop-account">
+        {% if current_user.is_authenticated %}
+        <a href="/profile" class="shop-user" {% if request.endpoint=='profile' %}aria-current="page"{% endif %} title="Tài khoản · {{ current_user.username }}">
+          <span class="shop-avatar">{{ current_user.username[:1]|upper }}{% if current_user.avatar %}<img alt="" src="{{ current_user.avatar.removesuffix('S') if current_user.avatar.endswith('.jpgS') else current_user.avatar }}" onerror="this.remove()">{% endif %}</span>
+          <span>Chào {{ current_user.name or current_user.username }}!</span>
+        </a>
+        <a href="/logout">Đăng xuất</a>
+        {% else %}
+        <a href="/login">Đăng nhập</a>
+        <a href="/register">Đăng ký</a>
+        {% endif %}
+      </div>
+    {% endif %}
+    </nav>
+  </div>
+</header>
+{% else %}
+<nav class="navbar navbar-expand-xl navbar-dark qc-work-nav">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="{{ home_url }}">&#9749; Quán Cafe</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#collapsibleNavbar">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="collapsibleNavbar">
+            <ul class="navbar-nav me-auto">
+                {% if current_user.is_authenticated %}
+
+                {% if current_user.user_role == UserRoleEnum.CASHIER %}
+                <li class="nav-item"><a class="nav-link active" href="/cashier">Thu ngân</a></li>
+                {% endif %}
+
+                {% if current_user.user_role == UserRoleEnum.ADMIN %}
+                <li class="nav-item"><a class="nav-link active" href="/admin">Quản trị</a></li>
+                {% endif %}
+
+                <li class="nav-item">
+                    <a class="nav-link text-success" href="{{ home_url }}">
+                        {% if current_user.avatar %}<img src="{{ current_user.avatar }}" width="30" class="rounded-circle" />{% endif %}
+                        Chào {{ current_user.name or current_user.username }}!
+                    </a>
+                </li>
+                <li class="nav-item"><a class="nav-link text-danger" href="/logout">Đăng xuất</a></li>
+
+                {% endif %}
+            </ul>
+
+        </div>
+    </div>
+</nav>
+
+{% endif %}

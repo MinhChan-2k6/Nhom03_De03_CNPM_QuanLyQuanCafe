@@ -1,0 +1,13 @@
+<div class="cash-table">
+  <table>
+    <thead><tr><th>STT</th><th>Tên món</th><th>Đơn vị</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+    <tbody>{% for d in r.details %}
+    <tr><td>{{ loop.index }}</td><td>{{ d.product.name }}</td><td>{{ d.product.unit }}</td><td>{{ d.quantity }}</td><td>{{ d.unit_price|vnd }}</td><td>{{ d.amount|vnd }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</div>
+<div class="cash-totals">
+  <div><span>Tiền món</span><b>{{ r.subtotal|vnd }} ₫</b></div>
+  <div><span>Phí phục vụ ({{ '%g'|format(r.fee_percent) }}%)</span><b>{{ r.fee_amount|vnd }} ₫</b></div>
+  <div class="sum"><strong>Tổng thanh toán</strong><strong>{{ r.total|vnd }} ₫</strong></div>
+</div>

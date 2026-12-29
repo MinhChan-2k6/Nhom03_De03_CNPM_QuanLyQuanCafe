@@ -1,0 +1,103 @@
+.staff-site .shop-links{gap:clamp(16px,2.5vw,38px)}
+.staff-site .staff-name{overflow:hidden;text-overflow:ellipsis;max-width:196px;white-space:nowrap}
+.staff-site .qc-main{justify-content:flex-start}
+.staff-site .alert,.service #changed,.service #staff-error{padding:12px 18px;margin:18px 0 0;border:1px solid #dbbfa3;border-radius:14px;background:#fff0d6;color:#814414}
+.staff-site .alert-success,.service #verified{color:#145c44;background:#e0f2e6;border-color:#b8deca}
+.staff-site .go-draft{margin-right:auto;font-weight:bold;margin-left:20px;color:var(--blue)}
+.service [hidden]{display:none!important}
+.service .shop-bar h1{font-size:clamp(32px,4vw,48px)}
+.service h2{font-size:clamp(24px,2.6vw,30px)}
+.service .refresh-list,.service #add-dish{padding:9px 19px;border-radius:30px;border:1px solid var(--ink);font-weight:600;font-size:15px}
+.service .refresh-list:hover{color:white;background:var(--blue)}
+.service #changed{margin:0 0 16px}
+.service .draft-layout,.service .queue-layout{display:grid;gap:24px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(310px,32%)}
+.service .queue-layout{grid-template-columns:minmax(256px,26%) minmax(0,1fr)}
+.service .panel,.service .queue a,.service dialog{background:#fffdf8;border:1px solid var(--rule);border-radius:22px;min-width:0;padding:clamp(18px,2.1vw,30px);box-shadow:0 5px 16px #79450005}
+.service .queue{position:relative;display:grid;gap:12px;max-height:70vh;overflow:auto;padding:2px}
+.service .queue a{padding:17px 20px;border-radius:18px}
+.service .queue a:hover,.service .queue a[aria-current]{border-color:var(--ink)}
+.service .queue a[aria-current]{background:var(--ink);color:white}
+.service .queue a>div,.service .editor-heading,.service .summary,.service .costs div,.service .decisions,.service .line-buttons,.service .check-name,.service #choices button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.service .editor-heading{flex-wrap:wrap}
+.service .queue a>div{font-size:14px}
+.service .queue a>strong{display:block;margin:8px 0 6px;font-size:18px;overflow-wrap:anywhere}
+.service .queue time{opacity:.87}
+.service .channel{display:inline-block;vertical-align:middle;background:#fce5c7;color:#8e4018;border-radius:30px;font:600 13px/1.5 Arial;padding:4px 11px;letter-spacing:0}
+.service .customer-title{margin-top:6px;font-size:15px;overflow-wrap:anywhere}
+.service #lines{margin-block:20px;border-block:1px solid var(--rule)}
+.service .line{display:grid;grid-template-columns:minmax(120px,1fr) 104px 100px auto;align-items:center;gap:15px;padding:18px 0}
+.service .line+.line{border-top:1px solid #e9e1d1}
+.service .line strong{overflow-wrap:anywhere}
+.service .line small{display:block;color:#5a6065;font-size:14px}
+.service .line .amount{text-align:right;white-space:nowrap}
+.service .line-buttons{gap:5px}
+.service .line button,.service #restore{padding:6px 10px;font-size:14px;background:transparent}
+.service .line .steps button{width:32px;height:32px;background:#e9f0f9;border:none;padding:0;font-size:18px}
+.service .line .steps b{width:28px;text-align:center}
+.service .line button:not(:disabled):hover,.service #restore:hover{background:var(--blue);color:white}
+.service .decline,.service .line .unavailable{color:#aa341d;border-color:#e9c2b4}
+.service .danger,.service .decline:hover{background:#af381d!important;color:white}
+.service .summary{align-items:start;flex-wrap:wrap}
+.service #quantity{font-weight:bold;display:block}
+.service #restore{margin-top:10px}
+.service .costs{width:min(100%,320px);margin-left:auto;font-size:15px}
+.service .costs div{padding:4px 0}
+.service .costs div:last-child{border-top:1px dashed var(--rule);margin-top:8px;padding-top:12px;color:var(--clay);font-size:18px}
+.service .costs b,.service #total{white-space:nowrap}
+.service .decisions{margin-top:24px;justify-content:flex-end;flex-wrap:wrap}
+.service .decisions button{padding:13px 22px}
+.service label,.service legend{display:block;font-size:15px;font-weight:bold;margin:18px 0 6px}
+.service fieldset{padding:0;border:none;margin:15px 0 0}
+.service fieldset label{display:inline-flex;align-items:center;margin:0 10px 0 0;gap:6px;font-weight:400}
+.service input[type=radio]{margin:0;accent-color:var(--blue);width:17px;height:17px}
+.service input:not([type=radio]),.service textarea,.service select{display:block;width:100%;min-width:0;border:1px solid var(--rule);padding:11px 13px;border-radius:12px;font:inherit;color:inherit}
+.service .check-name button{white-space:nowrap;padding:11px 12px}
+.service .customer-box #send{margin-top:24px;width:100%;padding-inline:12px}
+.service #verified:not(:empty){margin:12px 0 0;padding:10px;border-radius:12px;overflow-wrap:anywhere}
+.service #verified.invalid,.service #staff-error{color:#932e1f;background:#fff1e6}
+.service dialog{width:min(92vw,490px);max-height:85vh;color:inherit;box-shadow:0 16px 60px #0016362b}
+.service dialog::backdrop{background:#0d254965}
+.service dialog p{overflow-wrap:anywhere;white-space:pre-line}
+.service dialog textarea,.service #dish-search{margin-top:14px}
+.service #choices{margin-top:12px;max-height:44vh;overflow:auto}
+.service #choices button{border:none;background:transparent;text-align:left;width:100%;border-radius:10px}
+.service #choices button:hover{background:#e5edf6;color:var(--blue)}
+.service #choices b{white-space:nowrap}
+.service .no-orders{text-align:center;padding:60px 15px}
+.service .no-orders a{font-weight:bold}
+@media(max-width:1050px){
+ .service .line{grid-template-columns:minmax(0,1fr) 100px 98px;gap:10px}
+ .service .line .actions{grid-column:1/-1;justify-content:start}
+}
+@media(max-width:860px){
+ .service .draft-layout,.service .queue-layout{grid-template-columns:100%;gap:16px}
+ .service .queue{grid-auto-flow:column;grid-auto-columns:min(86%,260px);overflow-x:auto;scroll-snap-type:x mandatory}
+ .service .queue a{scroll-snap-align:start}
+ .service .customer-box #send{margin-top:16px}
+}
+@media(max-width:610px){
+ .staff-site .shop-nav .shop-links{gap:2px 12px}
+ .staff-site .shop-links a{font-size:13px;gap:4px}
+ .staff-site .staff-name{max-width:165px}
+ .staff-site .go-draft{font-size:14px;margin:0 0 0 auto}
+ .service .line{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .service .line .amount{grid-column:2;grid-row:1}
+ .service .line .actions{grid-column:2;justify-content:end}
+ .service .line .steps{grid-row:2;justify-content:start}
+ .service .line .steps b{width:20px}
+ .service .costs div:last-child{font-size:16px}
+ .service .decisions button{flex:1 1 auto;padding-inline:12px}
+ .service .queue a{padding:12px 16px}
+ .service .queue a>strong{font-size:16px;margin:4px 0}
+ .service .editor-heading{gap:12px}
+ .service .line button{padding:5px 8px}
+ .service #add-dish{padding:7px 12px;font-size:14px}
+}
+
+.service #picker-title{overflow-wrap:anywhere;max-width:85%}
+.staff-site .menu-page #cart-note{max-width:95vw;white-space:normal;text-align:center}
+@media(max-width:375px){
+ .staff-site .shop-nav .shop-links{gap:6px}
+ .staff-site .shop-links a{font-size:12px}
+ .staff-site .shop-links b{font-size:11px;min-width:16px}
+}

@@ -1,0 +1,23 @@
+# Flask, đăng nhập và giao diện quản trị
+Flask>=3.1,<3.2
+Flask-Login>=0.6.3,<0.7
+Flask-Admin[sqlalchemy]>=2.0,<2.3
+WTForms>=3.2,<4
+Jinja2>=3.1.6,<4
+Werkzeug>=3.1,<4
+MarkupSafe>=3.0,<4
+
+# MySQL và ORM. Extra rsa cài cryptography cho xác thực MySQL 8.
+Flask-SQLAlchemy>=3.1.1,<4
+SQLAlchemy>=2.0.16,<2.1
+PyMySQL[rsa]>=1.1.1,<2
+
+# Cấu hình .env và mã QR thanh toán VNPay
+python-dotenv>=1.2,<2
+qrcode>=7.4,<9
+
+# Ảnh đại diện
+Pillow>=10.4,<14
+
+# Máy chủ trên Render
+gunicorn>=26.2,<27; sys_platform != "win32"

@@ -1,0 +1,20 @@
+{% extends 'admin/model/details.html' %}
+{% block details_search %}{% endblock %}
+{% block details_table %}
+{% set r = model %}
+<div class="qc-bill">
+  <h2>{{ r }} <span class="qc-tag {{ r.status.name|lower if r.status else '' }}">{{ state or '—' }}</span></h2>
+  <dl>
+    {% for title, value in [
+      ('Ngày lập', r.created_date.strftime('%H:%M · %d/%m/%Y') if r.created_date else '—'),
+      ('Hình thức', (channel or '—') ~ (' · Bàn ' ~ r.table_no if r.table_no else '')),
+      ('Khách hàng', r.customer_name or 'Khách vãng lai'), ('Tài khoản khách', r.customer.username if r.customer else '—'),
+      ('Phục vụ', r.user or '—'), ('Thu ngân', r.cashier or '—'),
+      ('Ngày thanh toán', r.paid_date.strftime('%H:%M · %d/%m/%Y') if r.paid_date else '—'),
+      ('Phương thức', {'CASH':'Tiền mặt', 'VNPAY':'VNPay Sandbox'}.get(payment.method,'—') if payment else '—')] %}
+      <div><dt>{{ title }}</dt><dd>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% include 'cash_bill.html' %}
+</div>
+{% endblock %}

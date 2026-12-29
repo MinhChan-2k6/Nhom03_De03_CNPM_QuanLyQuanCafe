@@ -1,0 +1,68 @@
+{% extends 'admin/master.html' %}
+{% block body %}
+<div class="qc-toolbar">
+  <div><h2>Tổng quan tháng {{ '%02d'|format(month) }}/{{ year }}</h2>
+    <small>Chỉ tính hóa đơn đã thanh toán theo ngày thu tiền.</small>
+  </div>
+  <form method="get" class="qc-period">
+    <select name="month" class="form-control" aria-label="Tháng">
+      {% for m in range(1,13) %}<option value="{{ m }}" {% if m == month %}selected{% endif %}>Tháng {{ m }}</option>{% endfor %}
+    </select>
+    <input type="number" name="year" min="1000" max="9999" class="form-control" aria-label="Năm" value="{{ year }}" required>
+    <button class="btn btn-primary">Xem</button>
+  </form>
+</div>
+<div class="qc-metrics">
+  {% for icon, title, number in [
+      ('money', 'Doanh thu tháng', (daily|sum|vnd) ~ ' ₫'),
+      ('calendar', 'Doanh thu năm ' ~ year, (monthly|sum|vnd) ~ ' ₫'),
+      ('file-text-o', 'Hóa đơn đã thanh toán', paid|vnd),
+      ('coffee', 'Số món đã bán', sold|vnd)] %}
+    <div class="qc-panel qc-metric">
+      <div><span>{{ title }}</span><i class="fa fa-{{ icon }}"></i></div><strong>{{ number }}</strong>
+    </div>
+  {% endfor %}
+</div>
+{% if low_stock or empty_stock or blocked or missing %}
+<section class="qc-alerts" aria-label="Cảnh báo hiện tại">
+  {% for group, title in [(empty_stock, 'hết hàng'), (low_stock, 'sắp hết')] %}
+  {% if group %}
+  <details>
+    <summary><i class="fa fa-exclamation-triangle"></i> {{ group|length }} nguyên liệu {{ title }} <span>Theo tồn khả dụng</span></summary>
+    <div class="qc-scroll">
+      <table class="table">
+        <thead><tr><th>Nguyên liệu</th><th>Thực tế</th><th>Đang giữ</th><th>Khả dụng</th><th>Mức tối thiểu</th><th>Đơn vị</th><th></th></tr></thead>
+        <tbody>{% for i in group %}
+        <tr><td>{{ i.name }}</td><td>{{ fmt(i.quantity) }}</td><td>{{ fmt(stock.held[i.id]) }}</td><td><b>{{ fmt(stock.free(i.id)) }}</b></td>
+          <td>{{ '%g'|format(i.min_quantity if i.min_quantity is not none else threshold) }}</td><td>{{ i.unit or '—' }}</td>
+          <td><a href="{{ url_for('stockimport.create_view', ingredient_id=i.id) }}">Nhập kho</a></td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+  {% endfor %}
+  {% if blocked %}
+  <details>
+    <summary><i class="fa fa-coffee"></i> {{ blocked|length }} món không đủ nguyên liệu <span>Thiếu cho một phần</span></summary>
+    <div class="qc-scroll">
+      {% for p, cause in blocked %}
+        <div class="qc-line"><a href="{{ url_for('recipe.index_view', product_id=p.id) }}">{{ p.name }}</a><span>{{ cause }}</span></div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  {% if missing %}
+  <details>
+    <summary><i class="fa fa-list-alt"></i> {{ missing|length }} món chưa có công thức <span>Chưa thể nhận đơn</span></summary>
+    <div class="qc-scroll">
+      {% for p in missing %}
+        <div class="qc-line"><span>{{ p.name }}</span><a href="{{ url_for('recipe.create_view', product_id=p.id) }}">Thêm công thức</a></div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% include 'admin/stats.html' %}
+{% endblock %}

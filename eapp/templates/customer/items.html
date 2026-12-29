@@ -1,0 +1,24 @@
+{% set photos={'Cafe đen đá':'00','Cafe sữa đá':'01','Bạc xỉu':'01','Cafe sữa nóng':'02','Latte':'02','Cappuccino':'02','Cafe muối':'07','Trà đào':'08','Trà chanh':'10','Trà sữa trân châu':'11','Nước cam ép':'12','Sinh tố bơ':'14','Bánh ngọt':'19','Bánh tiramisu':'18','Cheesecake':'17','Croissant':'16','Khoai tây chiên':'21'} %}
+<div class="shop-grid" id="dishes">
+  {% for p in products %}
+  {% set fallback='/static/cafe/dishes/' ~ photos[p.name] ~ '.webp' if p.name in photos else '/static/cafe/quan-cafe.webp' %}
+  <article data-dish="{{ p.id }}"{% if p.id in sold_out %} class="sold-out"{% endif %}>
+    {% if p.id in sold_out %}<strong class="dish-status">Hết món</strong>{% endif %}
+    <img src="{{ p.image or fallback }}" data-fallback="{{ fallback }}" alt="" loading="lazy" onerror="this.onerror=null;this.src=this.dataset.fallback">
+    <h2>{{ p.name }}</h2>
+    {% if request.endpoint == 'index' and p.id in sold_out %}
+      <small class="dish-issue">{{ sold_out[p.id] }}</small>
+    {% endif %}
+    <div><span>{{ p.price|vnd }} ₫ <small>/ {{ p.unit }}</small></span>
+      {% if p.id in sold_out %}<button disabled aria-label="{{ p.name }} đã hết">+ Thêm</button>
+      {% else %}<button data-add="{{ p.id }}" aria-label="Thêm {{ p.name }} vào {{ 'đơn' if request.endpoint=='index' else 'giỏ' }}">+ Thêm</button>{% endif %}
+    </div>
+  </article>
+  {% else %}<p class="no-results">Không có món phù hợp. <a href="{{ url_for(request.endpoint) }}">Xem tất cả</a></p>{% endfor %}
+</div>
+<div id="more-area">
+  {% if more %}
+  <a class="more" href="{{ url_for(request.endpoint, group=group or none,kw=kw or none,page=page+1) }}" aria-controls="dishes">Xem thêm món <span aria-hidden="true">↓</span></a>
+  {% endif %}
+  <span role="status" data-total="{{ count }}"></span>
+</div>
