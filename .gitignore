@@ -1,5 +1,11 @@
+.env*
+!.env.example
 .venv/
-.idea/
 __pycache__/
 *.pyc
-.env
+instance/
+.idea/
+*.rar
+*.zip
+*.pem
+backup/

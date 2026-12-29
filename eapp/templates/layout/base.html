@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="{{ url_for('static',filename='cafe/site.css',v='shop7b') }}">
   {% if shop_view %}
   <link rel="stylesheet" href="{{ url_for('static',filename='cafe/customer.css',v='stock1') }}">
-  <script defer src="{{ url_for('static',filename='js/customer.js',v='shop7b') }}"></script>
+  <script defer src="{{ url_for('static',filename='js/customer.js',v='cloud5') }}"></script>
   {% endif %}
   {% if staff_view %}
   <meta name="staff-token" content="{{ session.staff_csrf }}">
@@ -28,7 +28,7 @@
   {% endif %}
   {% if cash_view %}
   <link rel="stylesheet" href="{{ url_for('static',filename='cafe/cashier.css',v='9') }}">
-  <script defer src="{{ url_for('static',filename='js/cashier.js',v='9') }}"></script>
+  <script defer src="{{ url_for('static',filename='js/cashier.js',v='cloud5') }}"></script>
   {% endif %}
 </head>
 <body class="qc-site {% if cash_view %}cash-site {% endif %}{% if staff_view %}staff-site {% endif %}{{ 'qc-work' if not shop_view else 'qc-public' }}">

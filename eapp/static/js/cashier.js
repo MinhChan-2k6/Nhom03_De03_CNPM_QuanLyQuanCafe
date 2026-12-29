@@ -58,6 +58,22 @@
       parent.scrollTop=Math.max(0,current.offsetTop+current.offsetHeight-parent.clientHeight);
     }
   }
+  function displayCheck(info) {
+    const field=$('transaction-no');
+    if (!field || !info?.ref || field.form.elements.ref.value!==info.ref) return false;
+    if (!field.value && info.number && document.activeElement!==field && !field.dataset.edited) {
+      field.value=info.number;
+    }
+    const pending='Chưa ghi nhận';
+    $('vnp-return').textContent=info.returned ? 'Đã nhận phản hồi có chữ ký hợp lệ' : pending;
+    $('vnp-ipn').textContent=info.ipn ? 'RspCode '+info.ipn : 'Chưa ghi nhận IPN hợp lệ';
+    $('vnp-checked').textContent=info.checked ? info.checked+' (GMT+7)' : 'Chưa tra cứu';
+    $('vnp-codes').hidden=!info.codes;
+    $('vnp-codes').textContent='Return · Mã phản hồi / trạng thái giao dịch · '+info.codes+' (chỉ để đối chiếu)';
+    $('vnp-error').hidden=!info.error;
+    $('vnp-error').textContent=info.error;
+  }
+  $('transaction-no')?.addEventListener('input',event=>{event.target.dataset.edited='1';});
   async function poll(){
     if (document.hidden || submitting || checking) return;
     checking=true;
@@ -67,6 +83,7 @@
       const result=await res.json();
       if (submitting) return;
       if (result.paid) return location.replace('/receipts/'+selected);
+      displayCheck(result.vnpay);
       if (JSON.stringify(original)!==JSON.stringify(result.queue)) {
         $('cash-count').textContent=result.queue.length;
         const state=list=>list.find(entry=>entry[0]===Number(selected))?.[1];

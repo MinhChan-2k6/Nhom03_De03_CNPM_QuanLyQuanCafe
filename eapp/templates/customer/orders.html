@@ -19,7 +19,10 @@
       <p>Thu ngân đã mở thanh toán cho hóa đơn này.</p>
       <a class="qc-btn" href="/vnpay/t/{{ payment.ticket }}" target="_blank" rel="noopener noreferrer">Thanh toán bằng VNPay Sandbox ↗</a>
     {% elif state=='PENDING' and payment and payment.state=='PROCESSING' %}
-      <p>VNPay đang xác nhận giao dịch. Vui lòng không thanh toán lại.</p>
+      <p>Quán chưa xác nhận thanh toán. Vui lòng không trả tiền lần nữa.</p>
+      <p><small>Mã tham chiếu · {{ payment.ref }}{% if payment.checked %} · Lần kiểm tra gần nhất {{ payment.checked.strftime('%H:%M:%S · %d/%m') }}{% endif %}</small></p>
+      <button type="button" class="qc-btn qc-outline" data-check-order="{{ r.id }}" data-ref="{{ payment.ref }}"
+              data-csrf="{{ session.order_check_csrf }}">Kiểm tra kết quả</button>
     {% elif state=='PENDING' %}<p>Hãy đến quầy thanh toán hoặc chờ thu ngân mở VNPay.</p>
     {% elif state=='PAID' and r.paid_date %}<p>Thanh toán lúc {{ r.paid_date.strftime('%H:%M · %d/%m/%Y') }}{% if payment %} · {{ 'Tiền mặt' if payment.method=='CASH' else 'VNPay Sandbox' }}{% endif %}</p>{% endif %}
     {% for line in r.details %}

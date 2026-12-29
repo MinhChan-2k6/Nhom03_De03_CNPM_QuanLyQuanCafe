@@ -66,11 +66,11 @@
         <form action="/receipts/{{ r.id }}/withdraw" method="post">{{ fields() }}<button class="link-danger">Đóng VNPay và đổi phương thức</button></form></div>
       </div>
       {% else %}
-      <div class="notice"><h3>Đang chờ VNPay xác nhận</h3>
+      <div class="notice"><h3>Chờ xác nhận từ VNPay</h3>
         <p>Mã tham chiếu <b>{{ p.ref }}</b></p>
         <p>{{ p.started.strftime('%H:%M:%S · %d/%m/%Y') if p.started else '' }} (GMT+7)</p>
-        <p><strong>Không thu thêm tiền.</strong> Đối chiếu mã tham chiếu trên cổng merchant. Nếu giao dịch thành công, yêu cầu gửi lại IPN.</p>
-        {% if diagnostic.error %}<p role="status" style="overflow-wrap:anywhere">{{ diagnostic.error }}</p>{% endif %}
+        <p><strong>Không thu thêm tiền.</strong> Máy chủ tự kiểm tra ngay cả khi đóng trang. Nếu VNPay đã ghi nhận thành công, có thể yêu cầu gửi lại IPN.</p>
+        <p role="status" id="vnp-error" style="overflow-wrap:anywhere" {% if not diagnostic.error %}hidden{% endif %}>{{ diagnostic.error or '' }}</p>
         <form action="/receipts/{{ r.id }}/check" method="post">{{ fields() }}
           <label for="transaction-no">Mã giao dịch VNPay (nếu có)</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -79,9 +79,20 @@
           </div>
         </form>
         <details style="margin-top:14px;overflow-wrap:anywhere"><summary>Kiểm tra kết nối VNPay</summary>
-          <p>Return URL · {{ 'Đã nhận phản hồi có chữ ký hợp lệ' if diagnostic.returned else 'Chưa ghi nhận trong phiên máy chủ này' }}</p>
-          <p>IPN · {{ 'RspCode ' ~ diagnostic.ipn if diagnostic.ipn else 'Chưa ghi nhận IPN hợp lệ trong phiên máy chủ này' }}</p>
-          {% if origin %}<p>Hai địa chỉ IPN được hỗ trợ (chỉ đăng ký một)<br><code>{{ origin }}/api/v1/payments/vnpay/ipn</code><br><code>{{ origin }}/vnpay/ipn</code></p>{% endif %}
+          <p>Return URL · <span id="vnp-return">{{ 'Đã nhận phản hồi có chữ ký hợp lệ' if diagnostic.returned else 'Chưa ghi nhận' }}</span></p>
+          <p>IPN · <span id="vnp-ipn">{{ 'RspCode ' ~ diagnostic.ipn if diagnostic.ipn else 'Chưa ghi nhận IPN hợp lệ' }}</span></p>
+          <p>Tra cứu gần nhất · <span id="vnp-checked">{{ p.checked.strftime('%H:%M:%S · %d/%m/%Y') ~ ' (GMT+7)' if p.checked else 'Chưa tra cứu' }}</span></p>
+          <p id="vnp-codes" {% if not diagnostic.codes %}hidden{% endif %}>Return · Mã phản hồi / trạng thái giao dịch · {{ diagnostic.codes or '' }} (chỉ để đối chiếu)</p>
+          <p>IPN cần đăng ký tại VNPay · Mã website {{ p.terminal }}</p>
+          <code>{{ ipn_url }}</code>
+          {% if query_mode == 'auto' %}
+            <p>QueryDr · Tự tra IPv4 công khai qua ipify trước khi gửi yêu cầu trực tiếp tới VNPay.</p>
+          {% elif query_mode in ('127.0.0.1','::1') %}
+            <p>QueryDr đang dùng localhost. Có thể đặt VNP_SERVER_IP=auto để tra IPv4 qua ipify hoặc chỉ định IP máy chủ.</p>
+          {% else %}
+            <p>QueryDr · Dùng IP đã cấu hình trên máy chủ.</p>
+          {% endif %}
+          <p>Đổi IP tra cứu không thay đổi nơi VNPay gửi IPN.</p>
         </details>
       </div>
       {% endif %}

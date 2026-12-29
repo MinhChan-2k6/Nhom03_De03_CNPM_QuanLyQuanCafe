@@ -1,5 +1,5 @@
 import secrets
-from flask import abort, send_from_directory
+from flask import abort, Response, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import RequestEntityTooLarge
 from functools import wraps
@@ -12,7 +12,6 @@ from eapp.models import UserRoleEnum, ChannelEnum, ReceiptStatusEnum
 
 
 app.register_blueprint(checkout.gateway)
-app.secret_key = customer.session_secret(app)
 login.login_message = 'Vui lòng đăng nhập để tiếp tục.'
 
 
@@ -322,6 +321,7 @@ def submit_order():
 def customer_done_view():
     if not current_user.is_authenticated:
         return render_template('customer/done.html')
+    session.setdefault('order_check_csrf',secrets.token_hex(32))
     ctx = customer.orders_for(current_user.id)
     ctx['payments'] = checkout.for_orders(ctx['active']+ctx['history'])
     ctx['rejections'] = staff.rejection_reasons(ctx['history'])
@@ -361,7 +361,15 @@ def profile():
 def avatar_file(filename):
     if current_user.avatar != '/profile/avatar/' + filename:
         abort(404)
-    return send_from_directory(app.instance_path + '/avatars',filename)
+    from eapp.models import ProfileImage
+    image = db.session.get(ProfileImage, current_user.id)
+    if image is None:
+        # Tài khoản local cũ có thể còn ảnh trong thư mục instance.
+        from eapp import ON_RENDER
+        if not ON_RENDER and filename.endswith('.jpg'):
+            return send_from_directory(app.instance_path + '/avatars', filename)
+        abort(404)
+    return Response(image.data, mimetype='image/jpeg')
 
 
 @app.after_request

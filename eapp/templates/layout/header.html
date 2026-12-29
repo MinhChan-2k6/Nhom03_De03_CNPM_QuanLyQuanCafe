@@ -73,7 +73,7 @@
 
                 <li class="nav-item">
                     <a class="nav-link text-success" href="{{ home_url }}">
-                        <img src="{{ current_user.avatar }}" width="30" class="rounded-circle" />
+                        {% if current_user.avatar %}<img src="{{ current_user.avatar }}" width="30" class="rounded-circle" />{% endif %}
                         Chào {{ current_user.name or current_user.username }}!
                     </a>
                 </li>

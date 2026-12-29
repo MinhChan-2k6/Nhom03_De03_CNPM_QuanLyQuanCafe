@@ -40,22 +40,20 @@ def register_customer(name, username, password, confirm, avatar):
     if User.query.filter(User.username == username).first():
         raise ValueError('Tên đăng nhập đã tồn tại!')
 
-    uploaded = None
     try:
         u = User(name=name, username=username,
                  password=generate_password_hash(password),
                  user_role=UserRoleEnum.CUSTOMER)
         if avatar:
             from eapp.customer import save_avatar
-            uploaded = save_avatar(avatar)
-            u.avatar = '/profile/avatar/' + uploaded.name
+            db.session.add(u)
+            db.session.flush()
+            save_avatar(u, avatar)
 
         db.session.add(u)
         db.session.commit()
     except Exception:
         db.session.rollback()
-        if uploaded:
-            uploaded.unlink(missing_ok=True)
         raise
 
     return u

@@ -2,9 +2,8 @@
 from datetime import date, datetime, timedelta
 from io import BytesIO
 import re
-from collections import OrderedDict
-from threading import Lock
 import secrets
+import logging
 
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template,
                    request, send_file, session)
@@ -13,28 +12,29 @@ from sqlalchemy import inspect, or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.schema import CreateTable
 
-from eapp import dao, db, sandbox, stock
+from eapp import dao, db, sandbox, stock, vnpay_queue as checks
 from eapp.models import PaymentAttempt as Pay, Receipt, ReceiptStatusEnum as State, UserRoleEnum as Role
 
 gateway = Blueprint('gateway', __name__)
 ACTIVE = ('READY','PROCESSING')
+payment_log = logging.getLogger('eapp.vnpay')
+payment_log.setLevel(logging.INFO)
+if not payment_log.hasHandlers():
+    payment_log.addHandler(logging.StreamHandler())
+    payment_log.propagate = False
+WATCH = timedelta(minutes=2)
 
 
-# Chỉ dùng làm gợi ý cho quầy. Không dùng bộ nhớ tạm làm căn cứ ghi nhận tiền.
-_hints = OrderedDict()
-_hint_lock = Lock()
+def log_failure(source, ref, exc):
+    # Không ghi chuỗi truy vấn, ticket, tham số SQL hay bí mật vào log.
+    original = getattr(exc, 'orig', exc)
+    args = getattr(original, 'args', ())
+    code = args[0] if args and isinstance(args[0], int) else '-'
+    payment_log.error('VNPay %s ref=%s error=%s code=%s', source, ref, type(original).__name__, code)
 
 
-def hints(ref, **changes):
-    with _hint_lock:
-        info = dict(_hints.get(ref, {}))
-        if changes:
-            info.update(changes)
-            _hints[ref] = info
-            _hints.move_to_end(ref)
-            if len(_hints) > 256:
-                _hints.popitem(last=False)
-        return info
+def start_checks(app):
+    checks.start(app, apply_result)
 
 
 def ensure_table():
@@ -93,12 +93,7 @@ def process(rid, action):
             number=request.form.get('transaction_no','').strip()
             if number and (not re.fullmatch('[0-9]{1,15}',number) or not int(number)):
                 raise ValueError('Nhập đúng mã giao dịch VNPay (1–15 chữ số).')
-            # Trang quầy có thể đã mở trước lúc nhận Return URL.
-            number = number or hints(p.ref).get('number','')
-            message = reconcile(p,number)
-            if message=='PAID':
-                return redirect(f'/receipts/{rid}')
-            flash(message,'warning')
+            flash(checks.manual(p,number),'info')
             return redirect(back)
         if action=='withdraw' and p and p.state=='READY':
             stock.release(r)
@@ -145,6 +140,38 @@ def process(rid, action):
     return redirect(back)
 
 
+@gateway.post('/vnpay/status/<int:rid>')
+def order_status(rid):
+    """Chỉ tra cứu giao dịch sẵn có, không tạo yêu cầu thu tiền."""
+    if not current_user.is_authenticated or current_user.user_role not in (Role.CUSTOMER,Role.CASHIER):
+        abort(403)
+    cashier = current_user.user_role == Role.CASHIER
+    key = 'cash_csrf' if cashier else 'order_check_csrf'
+    if not session.get(key) or request.form.get('csrf') != session[key]:
+        abort(403)
+    ref = request.form.get('ref', '')
+    if not re.fullmatch(r'QC[a-f0-9]{24}',ref):
+        abort(400)
+    try:
+        if not cashier and not Receipt.query.filter_by(id=rid,customer_id=current_user.id).first():
+            abort(404)
+        r,p = locked(rid)
+        if not cashier and r.customer_id != current_user.id:
+            abort(404)
+        if not p or p.ref!=ref or p.method!='VNPAY' or p.state!='PROCESSING' or r.total!=p.amount:
+            return jsonify(refresh=True),409
+        if request.form.get('auto')=='1':
+            return jsonify(skipped=True)
+        return jsonify(message=checks.manual(p))
+    except ValueError:
+        db.session.rollback()
+        return jsonify(refresh=True),409
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        log_failure('Status',ref,exc)
+        return jsonify(message='Chưa đọc được trạng thái đơn. Vui lòng thử lại sau.'),503
+
+
 def board():
     ensure_table()
     if 'cash_csrf' not in session:
@@ -157,7 +184,7 @@ def board():
     r = next((x for x in rows if x.id==selected),None) if selected else (rows[0] if rows else None)
     if request.args.get('poll'):
         paid = bool(selected and r is None and Receipt.query.filter_by(id=selected,status=State.PAID).first())
-        return jsonify(queue=info,paid=paid)
+        return jsonify(queue=info,paid=paid, vnpay=checks.details(payments.get(r.id) if r else None))
     if selected and not r:
         if Receipt.query.filter_by(id=selected,status=State.PAID).first():
             return redirect(f'/receipts/{selected}')
@@ -176,8 +203,9 @@ def board():
             problem = str(exc)
     return render_template('cashier.html', rows=rows,r=r, payments=payments, queue=info,
                            stock_problem=problem,
-                           diagnostic=hints(current.ref) if current else {},
-                           p=current, origin=origin, config_error=error)
+                           query_mode=sandbox.value('VNP_SERVER_IP', sandbox.DEFAULT_IP).lower(),
+                           diagnostic=checks.details(current),
+                           p=current, origin=origin, ipn_url=(origin + sandbox.IPN_PATH if origin else 'Chưa cấu hình URL công khai'), config_error=error)
 
 
 def history():
@@ -251,50 +279,38 @@ def apply_result(data, query=False):
         p.state='FAILED'
     else:
         return '99'
+    row=checks.get_locked(ref)
+    row.due_at=None
+    row.note=None
+    if not query:
+        row.ipn_code='00'
     db.session.commit()
     return '00'
 
 
-def reconcile(p, transaction_no=''):
-    if p.checked and sandbox.now()-p.checked < timedelta(seconds=30):
-        return 'Chờ 30 giây giữa hai lần tra cứu. Không thu thêm tiền.'
-    ref,started,code=p.ref,p.started,p.terminal
-    p.checked=sandbox.now()
-    db.session.commit()  # nhả khóa trước khi gọi API
-    try:
-        result=sandbox.query(ref,started,code,transaction_no)
-        rc=apply_result(result,query=True)
-        error=f'Chưa xác minh được giao dịch ({rc}).'
-    except ValueError as exc:
-        error=str(exc)
-    finally:
-        db.session.rollback()
-    # IPN có thể đã tới trong khi chờ mạng, kể cả khi QueryDr trả mã 99.
-    final=Pay.query.filter_by(ref=ref).first()
-    if final and final.state=='PAID':
-        return 'PAID'
-    if final and final.state=='FAILED':
-        return 'VNPay xác nhận giao dịch thất bại. Có thể chọn lại phương thức.'
-    hints(ref,error=error)
-    current_app.logger.warning('VNPay QueryDr ref=%s %s',ref,error)
-    return 'Chưa thể xác nhận thanh toán. Xem chi tiết bên dưới và không thu thêm tiền.'
-
-
-# URL đã đăng ký cho merchant hiện tại. Hai URL cùng xác minh trực tiếp,
-# không chuyển hướng và không dùng dữ liệu từ trang Return để ghi nhận tiền.
-@gateway.get('/api/v1/payments/vnpay/ipn')
-@gateway.get('/vnpay/ipn')
+# Đăng ký đường dẫn chính trước để url_for chọn đúng. Giữ bí danh cho cấu hình cũ.
+@gateway.get('/vnpay/ipn', strict_slashes=False)
+@gateway.get(sandbox.IPN_PATH, strict_slashes=False)
 def ipn():
-    data=None
+    ref = '-'
     try:
         data=sandbox.verified(request.args)
+        if data and re.fullmatch('QC[a-f0-9]{24}',data.get('vnp_TxnRef','')):
+            ref=data['vnp_TxnRef']
         rc=apply_result(data) if data else '97'
-    except (ValueError,SQLAlchemyError):
+    except (ValueError,SQLAlchemyError) as exc:
         db.session.rollback()
+        log_failure('IPN apply', ref, exc)
         rc='99'
-    if data and re.fullmatch('QC[a-f0-9]{24}',data.get('vnp_TxnRef','')):
-        hints(data['vnp_TxnRef'],ipn=rc)
-    current_app.logger.log(20 if rc in ('00','02') else 30,'VNPay IPN RspCode=%s',rc)
+    if ref != '-' and rc in ('04','99'):
+        db.session.rollback()
+        try:
+            checks.Check.query.filter_by(ref=ref).update({'ipn_code':rc})
+            db.session.commit()
+        except SQLAlchemyError as exc:
+            db.session.rollback()
+            log_failure('IPN note',ref,exc)
+    payment_log.log(20 if rc in ('00','02') else 30,'VNPay IPN RspCode=%s ref=%s path=%s',rc,ref,request.path)
     messages={'00':'Confirm Success','01':'Order not found','02':'Order already confirmed',
               '04':'Invalid amount','97':'Invalid signature','99':'Retry later'}
     return jsonify(RspCode=rc,Message=messages[rc])
@@ -304,24 +320,26 @@ def ipn():
 def returned():
     # Không ghi nhận thanh toán chỉ từ chuyển hướng của trình duyệt.
     ticket=None
+    ref='-'
     try:
         data=sandbox.verified(request.args)
         if not data:
+            payment_log.warning('VNPay Return rejected: invalid signature or terminal')
             abort(400)
         p=Pay.query.filter_by(ref=data.get('vnp_TxnRef'),method='VNPAY').first()
         if not p or not p.ticket or data.get('vnp_Amount')!=str(p.amount*100) or data.get('vnp_TmnCode')!=p.terminal:
+            payment_log.warning('VNPay Return rejected: mismatch ref, amount or terminal')
             abort(400)
         ticket=p.ticket
+        ref=p.ref
+        payment_log.info('VNPay Return verified ref=%s state=%s', ref, p.state)
         if p.state=='PROCESSING':
-            number=data.get('vnp_TransactionNo','')
-            if not re.fullmatch('[0-9]{1,15}',number) or not int(number):
-                number=''
-            hints(p.ref,number=number,returned=True)
             r,active=locked(p.receipt_id)
-            if active and active.ref==p.ref:
-                reconcile(active,number)
-    except (ValueError,SQLAlchemyError):
+            if active and active.ref==ref and active.amount==r.total:
+                checks.record_return(active,data)
+    except (ValueError,SQLAlchemyError) as exc:
         db.session.rollback()
+        log_failure('Return', ref, exc)
         if not ticket:
             abort(400)
     return redirect('/vnpay/t/'+ticket)
@@ -345,13 +363,18 @@ def visit(ticket):
             active.started=sandbox.now()
             active.state='PROCESSING'
             link=sandbox.payment_link(active,request.remote_addr)
-            db.session.commit()
+            checks.schedule(checks.get_locked(active.ref),active.started+timedelta(seconds=90))
+            checks.commit()
             return redirect(link,code=303)
         except (SQLAlchemyError,ValueError):
             db.session.rollback()
             return render_template('vnpay_status.html',p=p,problem=True),409
     session.setdefault('gateway_csrf',secrets.token_hex(32))
-    return render_template('vnpay_status.html',p=p)
+    track=db.session.get(checks.Check,p.ref) if p.state=='PROCESSING' else None
+    anchor=(track.returned_at if track else None) or p.started
+    watching=bool(track and track.due_at and anchor and sandbox.now() < anchor+WATCH)
+    return render_template('vnpay_status.html',p=p,watching=watching,
+                           reported=bool(track and track.return_codes=='00 / 00'))
 
 
 @gateway.get('/cashier/qr/<int:rid>')

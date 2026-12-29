@@ -1,3 +1,4 @@
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from datetime import datetime, date
 
 from flask_login import UserMixin
@@ -31,7 +32,7 @@ class User(BaseModel, UserMixin):
     name=Column(String(50), nullable=False)
     username=Column(String(50), nullable=False, unique=True)
     password=Column(String(255), nullable=False)
-    avatar=Column(String(255), default='https://res.cloudinary.com/um5qpwps/image/upload/v1798369631/242838034_390112625938135_8988910442175547742_n.jpgS')
+    avatar=Column(String(255), default='')
     user_role=Column(Enum(UserRoleEnum), default=UserRoleEnum.CUSTOMER)
 
     def __str__(self):
@@ -152,6 +153,20 @@ class PaymentAttempt(db.Model):
     checked = Column(DateTime)
 
 
+class VNPayCheck(db.Model):
+    """Dữ liệu đối chiếu, không thay thế trạng thái thanh toán trong PaymentAttempt."""
+    __tablename__ = 'vnpay_check'
+    ref = Column(String(32), primary_key=True)
+    returned_at = Column(DateTime)
+    return_codes = Column(String(10))
+    transaction_no = Column(String(15))
+    query_number = Column(String(15))
+    ipn_code = Column(String(2))
+    due_at = Column(DateTime, index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    note = Column(String(500))
+
+
 class StockAllocation(db.Model):
     """Định mức đã chốt cho hóa đơn. Giữ cả định mức sau khi nhả để thử lại."""
     receipt_id = Column(Integer, ForeignKey(Receipt.id), primary_key=True)
@@ -198,3 +213,9 @@ class StockAdjustment(BaseModel):
     @property
     def delta(self):
         return self.counted - self.expected_before
+
+
+class ProfileImage(db.Model):
+    """Ảnh đại diện của bản demo được lưu cùng cơ sở dữ liệu."""
+    user_id = Column(Integer, ForeignKey(User.id, ondelete='CASCADE'), primary_key=True)
+    data = Column(db.LargeBinary().with_variant(MEDIUMBLOB(), 'mysql'), nullable=False)

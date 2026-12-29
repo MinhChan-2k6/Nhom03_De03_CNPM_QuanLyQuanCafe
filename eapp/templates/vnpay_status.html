@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Quán Cafe · VNPay Sandbox</title>
-  {% if p.state=='PROCESSING' and not problem %}<meta http-equiv="refresh" content="8">{% endif %}
+  {% if watching %}<meta http-equiv="refresh" content="8">{% endif %}
   <link rel="stylesheet" href="/static/cafe/site.css"><link rel="stylesheet" href="/static/cafe/cashier.css">
 </head>
 <body class="qc-site qc-public cash-site">
@@ -15,7 +15,12 @@
   {% elif p.state=='READY' %}<p>Đây là môi trường thử nghiệm. Chỉ sử dụng thẻ test.</p>
     <form method="post"><input type="hidden" name="csrf" value="{{ session.gateway_csrf }}"><button class="qc-btn">Thanh toán bằng VNPay Sandbox</button></form>
   {% elif p.state=='PAID' %}<p>Thanh toán thành công. Cảm ơn bạn!</p>
-  {% elif p.state=='PROCESSING' %}<p>Đang xác minh giao dịch. Không thanh toán lại. Hãy báo thu ngân nếu chưa thấy kết quả.</p>
+  {% elif p.state=='PROCESSING' %}
+    {% if reported %}<p>VNPay Sandbox đã báo thành công trên trang trả về. Quán đang chờ xác nhận từ máy chủ VNPay.</p>{% endif %}
+    <p role="status">{% if watching %}Máy chủ đang đối chiếu. Bạn có thể đóng trang và xem kết quả trong Đơn của tôi.{% else %}Quán chưa chốt hóa đơn. Hãy cung cấp mã bên dưới cho thu ngân để đối chiếu.{% endif %}</p>
+    <p><strong>Không thanh toán lại.</strong></p>
+    <a class="pill" href="{{ request.path }}">Cập nhật trạng thái</a>
+    {% if current_user.is_authenticated and current_user.user_role.name=='CUSTOMER' %}<a class="pill" href="/order/done">Đơn của tôi</a>{% endif %}
   {% else %}<p>Liên kết đã đóng hoặc giao dịch không thành công. Vui lòng liên hệ thu ngân.</p>{% endif %}
   {% if p.state!='READY' %}<small>{{ p.ref }}</small><p>Bạn có thể đóng thẻ này để quay lại quán.</p>{% endif %}
 </section></main>

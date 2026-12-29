@@ -1,8 +1,6 @@
 """Hỗ trợ thực đơn, lịch sử đơn và thông tin khách hàng."""
 import hmac
-import os
 import secrets
-from pathlib import Path
 
 from flask import current_app, request, session
 from sqlalchemy import case, or_
@@ -11,22 +9,6 @@ from werkzeug.security import generate_password_hash
 
 from eapp import dao, db, stock
 from eapp.models import Category, Product, Receipt, ReceiptDetails, ReceiptStatusEnum as Status
-
-
-def session_secret(app):
-    configured = os.environ.get('SECRET_KEY')
-    if configured:
-        return configured
-    directory = Path(app.instance_path)
-    directory.mkdir(parents=True, exist_ok=True)
-    key = directory/'session.key'
-    if not key.exists():
-        try:
-            with key.open('x', encoding='ascii') as out:
-                out.write(secrets.token_hex(32))
-        except FileExistsError:
-            pass
-    return key.read_text(encoding='ascii').strip()
 
 
 def menu_page():
@@ -87,7 +69,6 @@ def change_profile(user):
     if not token or not hmac.compare_digest(token.encode(),request.form.get('csrf','').encode()):
         raise ValueError('Phiên đã thay đổi. Hãy tải lại trang.')
     action = request.form.get('action')
-    uploaded = None
     if action == 'password':
         if not dao.password_matches(user,request.form.get('current','')):
             raise ValueError('Mật khẩu hiện tại không đúng.')
@@ -106,8 +87,7 @@ def change_profile(user):
             raise ValueError('Họ tên cần từ 1 đến 50 ký tự.')
         file = request.files.get('avatar')
         if file:
-            uploaded = save_avatar(file)
-            user.avatar = '/profile/avatar/' + uploaded.name
+            save_avatar(user, file)
         user.name = name
         success = 'Đã lưu thông tin cá nhân.'
     else:
@@ -116,13 +96,11 @@ def change_profile(user):
         db.session.commit()
     except Exception:
         db.session.rollback()
-        if uploaded:
-            uploaded.unlink(missing_ok=True)
         raise
     return success
 
 
-def save_avatar(file):
+def save_avatar(user, file):
     try:
         from PIL import Image, ImageOps
     except ImportError:
@@ -138,8 +116,8 @@ def save_avatar(file):
             thumb = ImageOps.fit(ImageOps.exif_transpose(img).convert('RGB'),(384,384))
     except (OSError,Image.DecompressionBombError,SyntaxError):
         raise ValueError('Ảnh không hợp lệ. Hãy chọn JPG, PNG hoặc WebP.')
-    folder = Path(current_app.instance_path)/'avatars'
-    folder.mkdir(parents=True,exist_ok=True)
-    path = folder/(secrets.token_hex(16)+'.jpg')
-    thumb.save(path,format='JPEG',quality=90)
-    return path
+    from eapp.models import ProfileImage
+    buf = BytesIO()
+    thumb.save(buf,format='JPEG',quality=90)
+    db.session.merge(ProfileImage(user_id=user.id, data=buf.getvalue()))
+    user.avatar = '/profile/avatar/' + secrets.token_hex(16) + '.jpg'

@@ -1,28 +1,27 @@
 """Cổng VNPAY Sandbox 2.1.0. Mọi ngày giờ của cổng là GMT+7."""
 from datetime import datetime, timezone, timedelta
-from http.client import HTTPException
+from http.client import HTTPException, HTTPSConnection
 import hashlib
 import hmac
 import ipaddress
 import json
 import os
-from pathlib import Path
+from eapp import ON_RENDER
 import re
 import secrets
-from urllib.parse import urlencode, urljoin, urlsplit
+import socket
+import ssl
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
-from urllib.error import HTTPError
 
-try:
-    from dotenv import dotenv_values
-except ImportError:
-    dotenv_values = None
-
-ROOT = Path(__file__).resolve().parents[1]
-ENV = dotenv_values(ROOT / '.env', encoding='utf-8-sig', interpolate=False) if dotenv_values else {}
 TEST = 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html'
 CLASSIC = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'
-QUERY = 'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction'
+QUERY = 'https://sandbox.vnpaytest.vn/merchant_webapi/api/transaction'
+CLASSIC_QUERY = 'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction'
+QUERY_ENDPOINTS = (QUERY, CLASSIC_QUERY)
+# Endpoint nhận thông báo của Quán Cafe. Địa chỉ gửi IPN do VNPay quản lý.
+IPN_PATH = '/api/v1/payments/vnpay/ipn'
+DEFAULT_IP = 'auto' if ON_RENDER else '127.0.0.1'
 FORMAT = '%Y%m%d%H%M%S'
 INPUT = 'RequestId Version Command TmnCode TxnRef TransactionDate CreateDate IpAddr OrderInfo'.split()
 OUTPUT = ('ResponseId Command ResponseCode Message TmnCode TxnRef Amount BankCode PayDate '
@@ -34,28 +33,28 @@ def now():
 
 
 def value(key, default=''):
-    return (os.getenv(key) or ENV.get(key) or default).strip()
+    return (os.getenv(key) or '').strip() or default
 
 
 def credentials():
     code = value('VNP_TMN_CODE')
     secret = value('VNP_HASH_SECRET')
     if not re.fullmatch('[A-Za-z0-9]{8}', code) or not secret:
-        if not dotenv_values:
-            raise ValueError('Cần cài python-dotenv để đọc tệp .env.')
-        raise ValueError('Cần cấu hình VNP_TMN_CODE và VNP_HASH_SECRET trong .env.')
+        raise ValueError('Cần cấu hình VNP_TMN_CODE và VNP_HASH_SECRET trong cấu hình môi trường.')
     return code,secret
 
 
 def config():
     code,secret=credentials()
-    origin = value('VNP_PUBLIC_URL').rstrip('/')
+    # Dùng địa chỉ do Render cấp. Không tin tiêu đề Host từ request.
+    origin = (value('RENDER_EXTERNAL_URL') if ON_RENDER else '') or value('VNP_PUBLIC_URL')
+    origin = origin.rstrip('/')
     pay = value('VNP_PAYMENT_URL', TEST)
     api = value('VNP_QUERY_URL', QUERY)
     if not re.fullmatch(r'https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?', origin) or not urlsplit(origin).hostname:
         raise ValueError('VNP_PUBLIC_URL phải là địa chỉ HTTPS công khai của Quán Cafe.')
-    if pay not in (TEST, CLASSIC) or api not in (QUERY, QUERY.replace('vnpayment','vnpaytest')):
-        raise ValueError('Kiểm tra lại địa chỉ VNPAY Sandbox trong .env.')
+    if pay not in (TEST, CLASSIC) or api not in QUERY_ENDPOINTS:
+        raise ValueError('Kiểm tra lại địa chỉ VNPAY Sandbox trong cấu hình môi trường.')
     return code, secret, origin, pay, api
 
 
@@ -102,51 +101,101 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def post_query(endpoint, data):
-    body = json.dumps(data).encode()
-    opener = build_opener(NoRedirect())
-    for attempt in range(2):
-        req = Request(endpoint, data=body, headers={
-            'Content-Type':'application/json','Accept':'application/json','User-Agent':'QuanCafe/1.0'})
+def server_ip():
+    """Chỉ dùng cho QueryDr, không lấy địa chỉ máy của khách để thay cho máy chủ."""
+    setting = value('VNP_SERVER_IP', DEFAULT_IP)
+    if setting.lower() == 'auto':
+        # Chỉ truy vấn IP khi quản trị viên bật auto. Không gửi nội dung giao dịch,
+        # cookie, thông tin merchant hay chữ ký, không cho phép chuyển hướng.
         try:
-            with opener.open(req,timeout=8) as response:
-                return json.loads(response.read(65536))
-        except HTTPError as exc:
-            target = urljoin(endpoint, exc.headers.get('Location',''))
-            exc.close()
-            if (not attempt and exc.code in (301,302,307,308) and target!=endpoint
-                    and target in (QUERY, QUERY.replace('vnpayment','vnpaytest'))):
-                endpoint=target
-                continue
-            raise ValueError(f'Lỗi kết nối API tra cứu VNPay (HTTP {exc.code}).') from exc
+            req = Request('https://api.ipify.org', headers={'Accept': 'text/plain'})
+            with build_opener(NoRedirect()).open(req, timeout=3) as res:
+                address = ipaddress.IPv4Address(res.read(64).decode('ascii').strip())
+            if not address.is_global or address.is_multicast:
+                raise ValueError()
+            return str(address)
         except (OSError, HTTPException, ValueError) as exc:
-            raise ValueError('Chưa nhận được kết quả tra cứu từ VNPay.') from exc
+            raise ValueError('Chưa lấy được IPv4 công khai từ ipify. QueryDr chưa gửi. '
+                             'Thử lại hoặc đặt VNP_SERVER_IP theo IP đầu ra của máy chủ.') from exc
+    try:
+        address = ipaddress.ip_address(setting)
+    except ValueError as exc:
+        raise ValueError('VNP_SERVER_IP cần một địa chỉ IP hoặc giá trị auto.') from exc
+    return str(address)
 
 
-def query(ref, started, terminal, transaction_no=''):
+class RetryQuery(ValueError):
+    """Lỗi đường truyền, chưa có kết quả từ API."""
+
+
+def post_query(endpoint, data):
+    """Một lần POST HTTPS tới đúng cổng Sandbox. Không theo redirect, không gửi lại lệnh pay."""
+    if endpoint not in QUERY_ENDPOINTS or data.get('vnp_Command') != 'querydr':
+        raise ValueError('Yêu cầu tra cứu không hợp lệ.')
+    target = urlsplit(endpoint)
+    conn = HTTPSConnection(target.hostname, timeout=5, context=ssl.create_default_context())
+    stage = 'kết nối TCP/TLS'
+    try:
+        conn.connect()
+        conn.sock.settimeout(7)
+        stage = 'gửi yêu cầu'
+        conn.request('POST', target.path, json.dumps(data).encode(), {
+            'Content-Type':'application/json','Accept':'application/json','User-Agent':'QuanCafe/1.0'})
+        stage = 'chờ phản hồi HTTP'
+        res = conn.getresponse()
+        if res.status != 200:
+            error = RetryQuery if res.status in (301,302,307,308,502,503,504) else ValueError
+            raise error(f'API tra cứu trả HTTP {res.status}.')
+        stage = 'đọc phản hồi HTTP'
+        raw = res.read(65537)
+        if len(raw)>65536:
+            raise ValueError('Phản hồi tra cứu quá lớn.')
+        try:
+            return json.loads(raw)
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError('Phản hồi tra cứu không phải JSON hợp lệ.') from exc
+    except socket.gaierror as exc:
+        raise RetryQuery('Không phân giải được tên miền VNPay (DNS).') from exc
+    except ssl.SSLError as exc:
+        raise ValueError('Không xác minh được kết nối TLS tới VNPay.') from exc
+    except TimeoutError as exc:
+        raise RetryQuery(f'Hết thời gian khi {stage}.') from exc
+    except (OSError, HTTPException) as exc:
+        raise RetryQuery(f'Lỗi khi {stage} ({type(exc).__name__}).') from exc
+    finally:
+        conn.close()
+
+
+def query(ref, started, terminal, transaction_no='', alternate=False):
     code, secret = credentials()
     endpoint=value('VNP_QUERY_URL', QUERY)
-    if endpoint not in (QUERY, QUERY.replace('vnpayment','vnpaytest')):
+    if endpoint not in QUERY_ENDPOINTS:
         raise ValueError('VNP_QUERY_URL không phải API tra cứu Sandbox.')
     if code != terminal:
         raise ValueError('Mã website khác với lúc mở giao dịch.')
     if not started:
         raise ValueError('Thiếu thời điểm tạo giao dịch ban đầu.')
-    try:
-        ip=str(ipaddress.ip_address(value('VNP_SERVER_IP','127.0.0.1')))
-    except ValueError as exc:
-        raise ValueError('VNP_SERVER_IP phải là địa chỉ IP của máy chủ gọi API.') from exc
-    data = dict(vnp_RequestId=secrets.token_hex(16), vnp_Version='2.1.0', vnp_Command='querydr',
+    ip = server_ip()
+    params = dict(vnp_Version='2.1.0', vnp_Command='querydr',
                 vnp_TmnCode=code, vnp_TxnRef=ref, vnp_TransactionDate=started.strftime(FORMAT),
-                vnp_CreateDate=now().strftime(FORMAT), vnp_IpAddr=ip, vnp_OrderInfo='Tra cuu '+ref)
+                vnp_IpAddr=ip, vnp_OrderInfo='Tra cuu '+ref)
     if transaction_no:
         if not re.fullmatch('[0-9]{1,15}',transaction_no) or not int(transaction_no):
             raise ValueError('Mã giao dịch VNPay phải có 1–15 chữ số và khác 0.')
         # Trường bổ sung của QueryDr 2.1.0, không nằm trong chuỗi checksum yêu cầu.
-        data['vnp_TransactionNo']=transaction_no
+        params['vnp_TransactionNo']=transaction_no
+    if alternate:
+        endpoint = CLASSIC_QUERY if endpoint == QUERY else QUERY
+    data = dict(params, vnp_RequestId=secrets.token_hex(16), vnp_CreateDate=now().strftime(FORMAT))
     data['vnp_SecureHash'] = digest(data,INPUT,secret)
-    result = post_query(endpoint,data)
-    if not isinstance(result,dict):
+    trace = f"{urlsplit(endpoint).hostname} · RequestId {data['vnp_RequestId']}"
+    try:
+        result = post_query(endpoint,data)
+    except RetryQuery as exc:
+        raise RetryQuery(f'{exc} · {trace}') from exc
+    except ValueError as exc:
+        raise ValueError(f'{exc} · {trace}') from exc
+    if not isinstance(result,dict) or any(type(v) not in (str,int,type(None)) for v in result.values()):
         raise ValueError('Phản hồi VNPay không hợp lệ.')
     rc = str(result.get('vnp_ResponseCode',''))
     if rc != '00':
@@ -158,11 +207,11 @@ def query(ref, started, terminal, transaction_no=''):
         message = f'VNPay từ chối tra cứu (mã {rc}).'
         if detail:
             message += ' Phản hồi của cổng · '+detail
-        raise ValueError(message+' · RequestId '+data['vnp_RequestId'])
+        raise ValueError(message+' · '+trace)
     sig = str(result.get('vnp_SecureHash','')).lower()
     if (not re.fullmatch('[0-9a-f]{128}',sig) or not hmac.compare_digest(sig,digest(result,OUTPUT,secret))
-            or result.get('vnp_Command') not in (None,'','querydr') or result.get('vnp_TmnCode')!=code
+            or result.get('vnp_Command')!='querydr' or result.get('vnp_TmnCode')!=code
             or result.get('vnp_TxnRef')!=ref or result.get('vnp_TransactionType')!='01'
             or (transaction_no and str(result.get('vnp_TransactionNo'))!=transaction_no)):
-        raise ValueError('Chưa xác minh được phản hồi tra cứu VNPay.')
+        raise ValueError('Chưa xác minh được phản hồi tra cứu VNPay. · '+trace)
     return {k:str(v) for k,v in result.items() if v is not None}

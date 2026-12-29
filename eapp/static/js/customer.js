@@ -63,8 +63,37 @@
   const refresh = document.querySelector('#refresh-orders');
   const notice = document.querySelector('#refresh-status');
   let previous = null;
+  let querying=false;
+  let noticeUntil=0;
+  async function checkPayment(button) {
+    if (querying || document.hidden || refresh.disabled) return;
+    querying=true;
+    button.disabled=true;
+    const {checkOrder,csrf,ref}=button.dataset;
+    notice.textContent='Đang kiểm tra kết quả với VNPay…';
+    try {
+      const response=await fetch('/vnpay/status/'+checkOrder,{
+        method:'POST',body:new URLSearchParams({csrf,ref})
+      });
+      if (response.status===403) {location.reload();return;}
+      const data=await response.json();
+      if (!response.ok && !data.refresh) throw Error();
+      notice.textContent=data.message || 'Trạng thái đơn đã thay đổi.';
+    } catch {
+      notice.textContent='Chưa kiểm tra được. Vui lòng báo thu ngân và không thanh toán lại.';
+    } finally {
+      noticeUntil=Date.now()+12000;
+      querying=false;
+      button.disabled=false;
+      await sync();
+    }
+  }
+  feed.addEventListener('click',event=>{
+    const button=event.target.closest('[data-check-order]');
+    if (button) checkPayment(button);
+  });
   async function sync(manual=false) {
-    if (refresh.disabled || document.hidden) return;
+    if (refresh.disabled || document.hidden || querying) return;
     refresh.disabled = true;
     try {
       const url = new URL(location.href);
@@ -82,7 +111,7 @@
         feed.replaceChildren(...doc.body.children);
         previous = content;
       }
-      notice.textContent = manual ? 'Đã cập nhật đơn hàng.' : '';
+      if (manual || Date.now()>noticeUntil) notice.textContent = manual ? 'Đã cập nhật đơn hàng.' : '';
     } catch {
       notice.textContent = 'Chưa cập nhật được đơn hàng. Vui lòng thử lại.';
     } finally { refresh.disabled = false; }
